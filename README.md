@@ -67,7 +67,7 @@ De fábrica o servidor só atende o próprio computador (`HOST=127.0.0.1`): de f
 Opcional e desligado de fábrica. Guia do dono: [docs/PEDIDO-PELO-CELULAR.md](docs/PEDIDO-PELO-CELULAR.md).
 
 - **Ligar:** **Configurações… → 3. Pedido pelo celular** (no `.env`: `CELULAR=1` e `HOST=0.0.0.0`). Dá para escolher que o aplicativo abra direto no **telão** (`TELA_INICIAL=telao`); com TV de segundo monitor, ele abre nela.
-- **Na TV** (`/telao`): o que está tocando, a fila e o QR code do app do cliente. Com `WIFI_NOME`/`WIFI_SENHA`, também o QR que conecta o celular no WiFi.
+- **Na TV** (`/telao`): o que está tocando, a fila e o QR code do app do cliente. Com `WIFI_NOME`/`WIFI_SENHA`, também o QR que conecta o celular no WiFi. Os cartazes (promoções, em *Divulgação*) passam ao lado do QR code, sem cobri-lo.
 - **No celular** (`/celular`, abre no navegador): busca, ritmos, mais tocadas, **+ PEDIR**. Sem saldo, o Pix abre com o valor da música (copia e cola) e leva a música junto (`musica_id` em `POST /pagamento/iniciar`): quando o pagamento confirma, o servidor a põe na fila, mesmo com o navegador do cliente parado atrás do app do banco, e a TV mostra um aviso de pedido novo. Se ela não puder entrar, o crédito fica no saldo. Cada aparelho tem o seu saldo.
 - **Só Pix pelo celular.** Cartão, dinheiro, o saldo da máquina, o menu do operador e o painel continuam só neste computador: de fora passam apenas as rotas listadas em `backend/middleware/acesso.js`.
 - **Valores:** com `VALOR_MIN` abaixo de 10 os botões viram R$ 1 (ou o mínimo), 2, 5, 10, 20 e o máximo. Música a R$ 0,50 se faz com o bônus de recarga (`R$ 1 → +1`).

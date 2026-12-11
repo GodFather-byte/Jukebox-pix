@@ -75,6 +75,20 @@ que entrou de verdade está em **Pix recebido**.
 
 O limite de gasto por saldo (padrão R$ 100 a cada 30 minutos, em **Regras**) vale para cada celular em separado.
 
+## Promoções na TV
+
+As promoções da casa passam na TV enquanto a música toca. São os **cartazes** do painel:
+
+1. **Jukebox Pix → Painel administrativo** → aba **Divulgação** → **Cartazes no monitor**.
+2. Para cada promoção: um nome, a imagem (JPG, PNG ou WebP, até 6 MB), uma legenda se quiser, quantos segundos fica
+   na tela (5 a 60) e o período em que vale. Passou a data final, ela sai sozinha.
+3. Ligue **Mostrar cartazes no monitor** e escolha de quantos em quantos segundos passa um (20 a 900).
+
+Com o pedido pelo celular ligado, o cartaz ocupa o lado direito da TV: **o QR code continua à vista** e o aviso de
+pedido novo passa por cima. Nesse espaço cabe melhor uma arte quase quadrada (1200 × 1080, por exemplo); arte deitada
+também entra, com faixas pretas em cima e embaixo. É só imagem: vídeo não passa. O painel conta quantas vezes cada
+cartaz apareceu.
+
 ## O que continua só na máquina
 
 - **Cartão** (maquininha) e **dinheiro** (noteiro): pelo celular é só Pix.

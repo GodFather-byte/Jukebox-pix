@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useApi } from '../../hooks.js';
 
 const dataBr = (dia) => (dia ? dia.split('-').reverse().join('/') : null);
 const soNumeros = (valor, tamanho = 3) => valor.replace(/\D/g, '').slice(0, tamanho);
@@ -156,6 +157,8 @@ function Cartazes({ chamar }) {
   const [enviando, setEnviando] = useState(false);
   const [mensagem, setMensagem] = useState(null);
   const campoImagem = useRef(null);
+  // Com o pedido pelo celular ligado, o cartaz aparece ao lado do QR code em vez de cobrir a TV inteira.
+  const comCelular = Boolean(useApi('/info').dados?.celular?.ativo);
 
   const carregar = useCallback(async () => {
     const d = await chamar('/admin/cartazes');
@@ -215,6 +218,12 @@ function Cartazes({ chamar }) {
         Imagens (patrocinadores, promoções, avisos) que ocupam o monitor (/tela) por alguns segundos, em rodízio. Dá para vender o espaço:
         o painel conta quantas vezes cada cartaz foi exibido, e você pode definir o período em que ele vale.
       </p>
+      {comCelular && (
+        <p className="nota">
+          📱 O pedido pelo celular está ligado: o cartaz aparece ao lado do QR code, sem cobri-lo, e o aviso de pedido novo passa
+          por cima. Nesse espaço cabe melhor uma imagem quase quadrada (por exemplo 1200 × 1080).
+        </p>
+      )}
 
       <div className="card divulgacao-config">
         <label className="interruptor">
@@ -241,7 +250,7 @@ function Cartazes({ chamar }) {
             <input className="campo mono" inputMode="numeric" value={form.segundos} onChange={(e) => setForm({ ...form, segundos: soNumeros(e.target.value, 2) })} />
           </label>
         </div>
-        <label>Imagem (JPG, PNG ou WebP, até 6 MB — de preferência na horizontal)
+        <label>Imagem (JPG, PNG ou WebP, até 6 MB — {comCelular ? 'de preferência quase quadrada' : 'de preferência na horizontal'})
           <input ref={campoImagem} className="campo" type="file" required accept="image/jpeg,image/png,image/webp" onChange={(e) => setImagem(e.target.files[0] ?? null)} />
         </label>
         <label>Legenda embaixo da imagem (opcional)

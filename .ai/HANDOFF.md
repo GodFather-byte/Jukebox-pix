@@ -22,6 +22,9 @@ Duas frentes do dono:
   em `pagamento.pedido`. Nada disso pode desfazer a confirmação. O `pendente.js` do aparelho guarda a escolha só entre
   o "+ PEDIR" e o "PAGAR" (ou quando o saldo chega por outro caminho, e aí é `PedidoPendente` em `Celular.jsx`).
 - **Aviso de pedido novo no telão** (`anuncios` em `pages/Telao.jsx`): 8 s por pedido, só com o celular ligado.
+- **Cartazes (promoções) com o celular ligado**: ocupam só a coluna da direita (`tela-cartaz-lado`), para o QR code
+  não sumir, e o aviso de pedido novo passa por cima. Sem o celular continuam em tela cheia. O recurso em si já
+  existia (painel → Divulgação); o dono quer usá-lo para as promoções da adega.
 - **Só Pix pelo celular**: `routes/pagamento.js` recusa cartão de fora (`SO_PIX`) e exige a sessão do aparelho.
   Limite de 30 min passou a ser por sessão (para a máquina dá no mesmo: ela tem uma sessão só).
 - **Limites**: 30 sessões e 20 Pix por aparelho a cada 10 min, 40 Pix de celular pendentes, 400 conexões SSE

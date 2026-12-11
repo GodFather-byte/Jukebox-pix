@@ -189,6 +189,14 @@ export default function Telao() {
         </div>
         {!conectado && <div className="tela-offline" role="alert">Sem conexão com a jukebox. Tentando de novo…</div>}
         {aviso && <div className="tela-aviso" role="status">📣 {aviso}</div>}
+        {/* Com o pedido pelo celular o cartaz fica só nesta coluna: o QR code não pode sumir da TV.
+            O aviso de pedido novo (abaixo) passa por cima dele. */}
+        {cartazAtual && celular && (
+          <div className="tela-cartaz tela-cartaz-lado" key={cartazAtual.id}>
+            <img src={cartazAtual.imagem} alt={cartazAtual.legenda ?? 'Cartaz'} />
+            {cartazAtual.legenda && <p>{cartazAtual.legenda}</p>}
+          </div>
+        )}
         {anuncio && (
           <div className="tela-novo" role="status" key={anuncio.id}>
             <span className="selo selo-rosa">🎶 PEDIDO NOVO</span>
@@ -259,7 +267,7 @@ export default function Telao() {
         </div>
       </section>
 
-      {cartazAtual && (
+      {cartazAtual && !celular && (
         <div className="tela-cartaz" key={cartazAtual.id}>
           <img src={cartazAtual.imagem} alt={cartazAtual.legenda ?? 'Cartaz'} />
           {cartazAtual.legenda && <p>{cartazAtual.legenda}</p>}
