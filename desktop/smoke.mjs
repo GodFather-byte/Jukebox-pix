@@ -91,6 +91,22 @@ try {
   assert.equal(reopened.prepare('SELECT valor FROM desktop_smoke').get().valor, 'preservado');
   reopened.close();
 
+  // Pedido pelo celular com o aplicativo abrindo direto no telão: a tela sobe e, de fora deste computador
+  // (quem chega por túnel traz o cabeçalho de encaminhamento), só as rotas do cliente respondem.
+  const telaoDir = path.join(directory, 'telao');
+  createSettings(telaoDir, 'teste');
+  const telaoPort = await freePort();
+  fs.appendFileSync(path.join(telaoDir, '.env'), `\nPORT=${telaoPort}\nCELULAR=1\nTELA_INICIAL=telao\n`);
+  const telao = launch(telaoDir);
+  await waitReady(telao, telaoDir);
+  const deFora = { headers: { 'X-Forwarded-For': '203.0.113.9' }, signal: AbortSignal.timeout(5000) };
+  const info = await (await fetch(`http://127.0.0.1:${telaoPort}/api/info`, deFora)).json();
+  assert.equal(info.celular.ativo, true, 'O pedido pelo celular deve estar ligado.');
+  assert.equal(info.maquina, false, 'De fora, o endereço puro abre o app do cliente.');
+  assert.equal((await fetch(`http://127.0.0.1:${telaoPort}/api/quiosque`, deFora)).status, 403, 'A sessão da máquina não sai deste computador.');
+  assert.equal(await waitExit(telao), 0);
+  assert.equal(result(telaoDir).ok, true);
+
   const conflictDir = path.join(directory, 'porta-ocupada');
   createSettings(conflictDir, 'teste');
   let requests = 0;
@@ -106,7 +122,7 @@ try {
   assert.notEqual(await waitExit(conflict), 0);
   assert.equal(result(conflictDir).code, 'EADDRINUSE');
   assert.equal(requests, 0, 'Não deve consultar nem abrir outro servidor na porta ocupada.');
-  console.log('Smoke aprovado: SQLite nativo, frontend, persistência, instância única, porta ocupada e encerramento.');
+  console.log('Smoke aprovado: SQLite nativo, frontend, persistência, instância única, telão com pedido pelo celular, porta ocupada e encerramento.');
 } finally {
   occupied?.closeAllConnections();
   occupied?.close();

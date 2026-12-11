@@ -1,0 +1,39 @@
+/* O app do cliente no celular. O grosso do visual vem de styles.css; aqui fica só o que é dele. */
+
+/* Atalho da busca no início: a maioria chega sabendo o nome da música. */
+.busca-atalho {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; margin-bottom: 14px; padding: 0 16px;
+  color: var(--texto-2); background: var(--superficie); border: 1px solid var(--borda); border-radius: 999px;
+}
+.busca-atalho:active { background: var(--superficie-2); }
+
+/* Pix no próprio aparelho: copia e cola primeiro, QR guardado para quem paga com outro celular. */
+.pix-celular { display: grid; gap: 12px; text-align: left; }
+.pix-passos { display: grid; gap: 6px; margin: 0; padding-left: 22px; list-style: decimal; color: var(--texto-2); }
+.pix-passos b { color: var(--texto); }
+.pix-codigo textarea { display: block; width: 100%; height: auto; padding: 10px 12px; resize: none; font-size: 0.72rem; line-height: 1.35; word-break: break-all; color: var(--texto-2); }
+.pix-qr summary { cursor: pointer; padding: 8px 0; color: var(--ciano); font-weight: 600; }
+.pix-qr img { display: block; width: min(100%, 240px); height: auto; margin: 8px auto 0; padding: 10px; background: #fff; border-radius: 12px; }
+
+/* O saldo numa faixa só: texto à esquerda, botão à direita, bônus embaixo. */
+.faixa-saldo {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 12px 14px;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio);
+}
+.faixa-saldo.com-saldo { border-color: rgba(0, 212, 255, 0.45); }
+.faixa-saldo-texto { display: grid; gap: 2px; min-width: 0; }
+.faixa-saldo-texto strong { font-family: var(--fonte-titulo); font-weight: 700; }
+.faixa-saldo-texto b { font-size: 1.25rem; color: var(--ciano); }
+.faixa-saldo .btn { margin: 0; white-space: nowrap; }
+.faixa-saldo .bonus-destaque { grid-column: 1 / -1; }
+.extras { display: grid; gap: 12px; }
+.extras .vale-box { margin: 0; }
+
+/* Lista de músicas na largura do celular: mais lugar para o nome, botões menores. */
+.celular .musica { gap: 10px; padding: 8px; }
+.celular .musica .capa-pequena { width: 44px; height: 44px; }
+.celular .musica-pos { width: 22px; }
+.celular .musica-meta { flex-wrap: wrap; gap: 0 10px; }
+.celular .musica-meta > span { white-space: nowrap; }
+.celular .btn-coracao { width: 36px; }
+.celular .btn-add { min-width: 0; padding: 0 12px; font-size: 0.72rem; }

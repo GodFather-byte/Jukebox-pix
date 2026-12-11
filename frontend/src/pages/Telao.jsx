@@ -1,22 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Capa from '../components/Capa.jsx';
 import Progresso from '../components/Progresso.jsx';
 import { api, capaUrl, textoEspera } from '../api.js';
 import { useAgora, useApi, useManterAceso } from '../hooks.js';
 
 const SEM_CARTAZES = { ativo: false, intervalo: 90, cartazes: [] };
+const ANUNCIO_SEGUNDOS = 8;
 
 function relogio(agora) {
   return new Date(agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-// Telão para um segundo monitor (salão): o que está tocando, a fila, os recados pagos e os cartazes.
-// Só mostra: escolher e pagar é na tela do jukebox.
+// Telão para a TV do salão (ou um segundo monitor): o que está tocando, a fila, os recados pagos e os cartazes.
+// Só mostra. Com o pedido pelo celular ligado, traz o QR que abre o app do cliente; sem ele, manda à tela do jukebox.
 export default function Telao() {
   useManterAceso();
-  const info = useApi('/info');
+  // O endereço do QR muda se o roteador der outro IP ao computador: confere de tempos em tempos.
+  const conferirInfo = useAgora(5 * 60_000);
+  const info = useApi('/info', [conferirInfo]);
+  const celular = info.dados?.celular?.ativo ? info.dados.celular : null;
   const agora = useAgora(1000);
-  const [fila, setFila] = useState({ agora_tocando: null, fila: [], total_aguardando: 0 });
+  // `inicial`: ainda não veio a primeira resposta do servidor (o que já estava na fila não é pedido novo).
+  const [fila, setFila] = useState({ agora_tocando: null, fila: [], total_aguardando: 0, inicial: true });
+  const [anuncios, setAnuncios] = useState([]); // pedidos que acabaram de entrar, à espera de passar na tela
   const [top, setTop] = useState([]);
   const [aviso, setAviso] = useState('');
   const [recado, setRecado] = useState(null); // { id, texto, ate }
@@ -113,6 +119,26 @@ export default function Telao() {
     return () => { encerrado = true; clearTimeout(relogioCartaz); setCartazAtual(null); };
   }, [cartazes]);
 
+  // Pedido novo: um aviso passa na TV por alguns segundos. É a confirmação de quem acabou de pagar pelo celular,
+  // mesmo quando a música entra lá no fim (a lista mostra só as 6 próximas). O que já toca aparece no cartão grande.
+  const conhecidos = useRef(null);
+  useEffect(() => {
+    if (fila.inicial) return;
+    const ids = new Set([fila.agora_tocando, ...fila.fila].filter(Boolean).map((item) => item.id));
+    const antes = conhecidos.current;
+    conhecidos.current = ids;
+    if (!antes) return;
+    const novos = fila.fila.filter((item) => !antes.has(item.id) && !item.automatica && !item.casa);
+    if (novos.length) setAnuncios((lista) => [...lista, ...novos].slice(-5));
+  }, [fila]);
+  const anuncio = celular ? anuncios[0] ?? null : null;
+  const idDoAnuncio = anuncios[0]?.id;
+  useEffect(() => {
+    if (!idDoAnuncio) return undefined;
+    const id = setTimeout(() => setAnuncios((lista) => lista.filter((item) => item.id !== idDoAnuncio)), ANUNCIO_SEGUNDOS * 1000);
+    return () => clearTimeout(id);
+  }, [idDoAnuncio]);
+
   const atual = fila.agora_tocando;
   const seguinte = fila.fila[0];
   const capa = atual?.musica.capa ? encodeURI(capaUrl(atual.musica.capa)) : null;
@@ -133,8 +159,25 @@ export default function Telao() {
 
       <aside className="tela-qr">
         <h1>🎵 {info.dados?.nome ?? 'Jukebox'}</h1>
-        <p className="tela-passos">Escolha sua música<br />na <b>tela do jukebox</b></p>
-        <p className="tela-ou">Pix · Débito · Crédito · Dinheiro</p>
+        {celular ? (
+          <>
+            <p className="tela-chamada">Escolha a música <b>pelo celular</b></p>
+            <img className="tela-qr-app" src={celular.qr} alt={`QR code para abrir ${celular.url}`} />
+            <p className="tela-passos"><b>1.</b> Aponte a câmera<br /><b>2.</b> Escolha a música<br /><b>3.</b> Pague no Pix</p>
+            <code>{celular.url.replace(/^https?:\/\//, '')}</code>
+            {celular.wifi && (
+              <div className="tela-wifi">
+                <img src={celular.wifi.qr} alt={`QR code do WiFi ${celular.wifi.nome}`} />
+                <small>Não abriu? Conecte antes no WiFi <b>{celular.wifi.nome}</b></small>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="tela-passos">Escolha sua música<br />na <b>tela do jukebox</b></p>
+            <p className="tela-ou">Pix · Débito · Crédito · Dinheiro</p>
+          </>
+        )}
       </aside>
 
       <section className="tela-principal">
@@ -146,6 +189,21 @@ export default function Telao() {
         </div>
         {!conectado && <div className="tela-offline" role="alert">Sem conexão com a jukebox. Tentando de novo…</div>}
         {aviso && <div className="tela-aviso" role="status">📣 {aviso}</div>}
+        {/* Com o pedido pelo celular o cartaz fica só nesta coluna: o QR code não pode sumir da TV.
+            O aviso de pedido novo (abaixo) passa por cima dele. */}
+        {cartazAtual && celular && (
+          <div className="tela-cartaz tela-cartaz-lado" key={cartazAtual.id}>
+            <img src={cartazAtual.imagem} alt={cartazAtual.legenda ?? 'Cartaz'} />
+            {cartazAtual.legenda && <p>{cartazAtual.legenda}</p>}
+          </div>
+        )}
+        {anuncio && (
+          <div className="tela-novo" role="status" key={anuncio.id}>
+            <span className="selo selo-rosa">🎶 PEDIDO NOVO</span>
+            <strong>{anuncio.musica.titulo}</strong>
+            <span>{anuncio.musica.artista} · {anuncio.quem} · toca {textoEspera(anuncio.espera_segundos) || 'em breve'}</span>
+          </div>
+        )}
 
         <div className="tela-agora">
           <div className="tela-agora-topo">
@@ -164,7 +222,7 @@ export default function Telao() {
               </div>
             </div>
           ) : (
-            <p className="tela-vazio">Escolha a próxima música na tela do jukebox 🎶</p>
+            <p className="tela-vazio">{celular ? 'Aponte a câmera para o QR e escolha a próxima música 🎶' : 'Escolha a próxima música na tela do jukebox 🎶'}</p>
           )}
           <Progresso item={atual} mostrarTempo />
           {seguinte && (
@@ -209,7 +267,7 @@ export default function Telao() {
         </div>
       </section>
 
-      {cartazAtual && (
+      {cartazAtual && !celular && (
         <div className="tela-cartaz" key={cartazAtual.id}>
           <img src={cartazAtual.imagem} alt={cartazAtual.legenda ?? 'Cartaz'} />
           {cartazAtual.legenda && <p>{cartazAtual.legenda}</p>}

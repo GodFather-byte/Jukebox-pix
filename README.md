@@ -1,6 +1,6 @@
 # 🎵 Jukebox Pix
 
-Jukebox digital para boates, em aplicativo de Windows e Linux. **Tudo acontece na tela da máquina**, no estilo das jukebox de bar (capas, lista de faixas, botões RITMO / PÁGINA / TOCAR): o cliente coloca créditos com **Pix** (o QR abre na própria tela), **cartão de débito ou crédito** (maquininha Mercado Pago Point) ou **dinheiro** (noteiro), e escolhe a música pelos botões da máquina ou tocando na tela. O celular do cliente não acessa o jukebox. Tudo roda num computador na própria casa; só o Pix e o cartão usam a internet.
+Jukebox digital para boates, em aplicativo de Windows e Linux. **Tudo acontece na tela da máquina**, no estilo das jukebox de bar (capas, lista de faixas, botões RITMO / PÁGINA / TOCAR): o cliente coloca créditos com **Pix** (o QR abre na própria tela), **cartão de débito ou crédito** (maquininha Mercado Pago Point) ou **dinheiro** (noteiro), e escolhe a música pelos botões da máquina ou tocando na tela. De fábrica o celular do cliente não acessa o jukebox. Para a casa que tem uma TV no salão há o **pedido pelo celular** (opcional): a TV mostra um QR code e o cliente escolhe e paga o Pix no aparelho dele. Tudo roda num computador na própria casa; só o Pix e o cartão usam a internet.
 
 ## Aplicativo desktop (Windows e Linux x64)
 
@@ -58,9 +58,21 @@ Com **toque**: toque numa capa para escolher o CD, numa faixa para escolher e de
    busca ao YouTube (quando o dono liga na aba *Internet* do painel): escolha o resultado e aperte TOCAR duas vezes.
 4. A música e a capa são baixadas e a música entra na fila sozinha. Se o download falhar, o crédito volta.
 
-No menu **Jukebox Pix** há **Tela do jukebox**, **Painel administrativo** (outra janela, para não tirar o cliente da tela), **Abrir telão (2º monitor)** (`/telao`), **Configurações…**, **Abrir pasta de dados e logs**, **Editar configuração avançada (.env)**, **Sobre a configuração** e **Sair**. O menu **Exibir** oferece **Recarregar** e **Tela cheia**. Alterações de configuração valem na próxima abertura; feche o aplicativo antes de editar ou migrar dados.
+No menu **Jukebox Pix** há **Tela do jukebox**, **Painel administrativo** (outra janela, para não tirar o cliente da tela), **Abrir telão (TV ou 2º monitor)** (`/telao`), **Ver o app do celular** (com o pedido pelo celular ligado), **Configurações…**, **Abrir pasta de dados e logs**, **Editar configuração avançada (.env)**, **Sobre a configuração** e **Sair**. O menu **Exibir** oferece **Recarregar** e **Tela cheia**. Alterações de configuração valem na próxima abertura; feche o aplicativo antes de editar ou migrar dados.
 
-O servidor só atende o próprio computador (`HOST=127.0.0.1`): de fora entra apenas o aviso (webhook) do Mercado Pago. Para abrir o painel pela rede (no celular do dono, por exemplo), use `ACESSO_REDE=1` e `HOST=0.0.0.0` no `.env`, por sua conta: aí a rede também alcança a tela do jukebox.
+De fábrica o servidor só atende o próprio computador (`HOST=127.0.0.1`): de fora entra apenas o aviso (webhook) do Mercado Pago. Com o pedido pelo celular ligado, os aparelhos dos clientes alcançam só as rotas do cliente (seção abaixo). Para abrir o painel pela rede (no celular do dono, por exemplo), use `ACESSO_REDE=1` e `HOST=0.0.0.0` no `.env`, por sua conta: aí a rede também alcança a tela do jukebox. Os três níveis estão em [docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md).
+
+### Pedido pelo celular (TV + QR code)
+
+Opcional e desligado de fábrica. Guia do dono: [docs/PEDIDO-PELO-CELULAR.md](docs/PEDIDO-PELO-CELULAR.md).
+
+- **Ligar:** **Configurações… → 3. Pedido pelo celular** (no `.env`: `CELULAR=1` e `HOST=0.0.0.0`). Dá para escolher que o aplicativo abra direto no **telão** (`TELA_INICIAL=telao`); com TV de segundo monitor, ele abre nela.
+- **Na TV** (`/telao`): o que está tocando, a fila e o QR code do app do cliente. Com `WIFI_NOME`/`WIFI_SENHA`, também o QR que conecta o celular no WiFi. Os cartazes (promoções, em *Divulgação*) passam ao lado do QR code, sem cobri-lo.
+- **No celular** (`/celular`, abre no navegador): busca, ritmos, mais tocadas, **+ PEDIR**. Sem saldo, o Pix abre com o valor da música (copia e cola) e leva a música junto (`musica_id` em `POST /pagamento/iniciar`): quando o pagamento confirma, o servidor a põe na fila, mesmo com o navegador do cliente parado atrás do app do banco, e a TV mostra um aviso de pedido novo. Se ela não puder entrar, o crédito fica no saldo. Cada aparelho tem o seu saldo.
+- **Só Pix pelo celular.** Cartão, dinheiro, o saldo da máquina, o menu do operador e o painel continuam só neste computador: de fora passam apenas as rotas listadas em `backend/middleware/acesso.js`.
+- **Valores:** com `VALOR_MIN` abaixo de 10 os botões viram R$ 1 (ou o mínimo), 2, 5, 10, 20 e o máximo. Música a R$ 0,50 se faz com o bônus de recarga (`R$ 1 → +1`).
+- **Cliente no 4G:** endereço `https` em `PUBLIC_URL` por um túnel com nome (Cloudflare Tunnel). Sem isso o cliente precisa estar no WiFi da casa.
+- **Limites:** 30 saldos novos e 20 Pix por aparelho a cada 10 minutos, 40 Pix de celular esperando ao mesmo tempo, 400 celulares conectados.
 
 ### Cartão (maquininha) e dinheiro (noteiro)
 
@@ -137,14 +149,15 @@ npm start
 | O quê | Endereço |
 |---|---|
 | Tela do jukebox (toque) | `http://localhost:3000/` |
-| Telão do salão (2º monitor) | `http://localhost:3000/telao` |
+| Telão do salão (TV ou 2º monitor) | `http://localhost:3000/telao` |
+| App do celular do cliente (com `CELULAR=1`) | `http://localhost:3000/celular` |
 | Admin | `http://localhost:3000/admin` (senha: `ADMIN_PASSWORD` do `.env`) |
 
 Em desenvolvimento o pagamento é **simulado** (`PAYMENT_PROVIDER=mock`): Pix e cartão têm um botão "Simular", e a aba Dinheiro tem botões de notas de teste. Sem mpv/VLC instalado o player também é simulado (a música "toca" por 15 s, sem áudio) e o painel mostra uma faixa vermelha **"SEM SOM"** em todas as abas. Para ouvir de verdade: `winget install VideoLAN.VLC` e reinicie o servidor (o terminal deve mostrar `Player: vlc`).
 
 > **Guia das funcionalidades novas** (preço por CD, bônus por horário, recado no telão, vale-música, vinhetas e cartazes, volume parelho, alertas no Telegram, músicas da internet): [docs/NOVAS-FUNCIONALIDADES.md](docs/NOVAS-FUNCIONALIDADES.md).
 
-> **Hospedar na internet** (Docker, Render, túnel Cloudflare): [docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md).
+> **Pedido pelo celular** (TV + QR code): [docs/PEDIDO-PELO-CELULAR.md](docs/PEDIDO-PELO-CELULAR.md). **Rede e internet** (quem alcança o jukebox, túnel, Docker): [docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md).
 
 Para mexer no frontend com recarga automática: `npm start` num terminal e `npm run dev:web` em outro (abre em `:5173`).
 
@@ -213,14 +226,14 @@ backend/
                 recados, vales, vinhetas, cartazes, volume (ffmpeg), telegram, alertas, fechamento, internet, youtube (ponte com o yt-dlp),
                 sobdemanda (pedido, cobrança, download e reembolso), gateways/{mock,mercadopago}
   crons/        lancamentos (meia-noite), manutencao (expira créditos, consulta Pix, vigia horários), backup (4h), vigia (Telegram: fechamento, Pix, disco)
-  middleware/   auth (token do admin)
-frontend/src/   App.jsx, pages/ (Home, Categorias, Artistas, CDs, Musicas, Busca, Top, Pagar, Recado, ResgatarVale, Tela, AdminPanel), components/, context/
+  middleware/   auth (token do admin), acesso (quem alcança cada rota: este computador, celular do cliente, rede inteira), limite (por aparelho)
+frontend/src/   App.jsx, maquina/ (tela da máquina), celular/ (app do cliente no celular, rota /celular), pages/ (Telao, AdminPanel), components/, context/
 iniciar.bat     sobe a jukebox e reinicia se cair; scripts/ liga/desliga o início automático no Windows
 musicas/        arquivos de áudio e capas (não vão pro git); _importar/ é a pasta de importação em lote; _vinhetas/ e _cartazes/ guardam
                 as vinhetas de áudio e as imagens dos cartazes (pastas com "_" nunca viram CD); SobDemanda/ guarda as músicas baixadas da internet
 backups/        cópias diárias do banco
 database/       jukebox.db (SQLite)
-docs/           NOVAS-FUNCIONALIDADES.md (guia das funcionalidades da rodada 3)
+docs/           GUIA-INSTALACAO.md, PEDIDO-PELO-CELULAR.md, HOSPEDAGEM.md, NOTEIRO.md, NOVAS-FUNCIONALIDADES.md (guia das funcionalidades da rodada 3)
 ```
 
 Tempo real (fila, saldo, ranking) via Server-Sent Events em `/api/eventos`. O id da sessão funciona como senha do saldo e nunca é enviado a outros clientes; a fila mostra apelidos anônimos ("Convidado 4F2A").
@@ -229,9 +242,13 @@ Tempo real (fila, saldo, ranking) via Server-Sent Events em `/api/eventos`. O id
 
 `GET /api/categorias` · `/categorias/:id/artistas` · `/artistas/:id/cds` · `/cds/:id/musicas` · `/cds/lancamentos` · `/musicas/{top-tocadas,sugestoes,buscar?q=}` · `/sessoes/:id` · `/fila/:session_id` · `POST /sessoes` · `/fila/adicionar` · `/pagamento/iniciar` · `/pagamento/:id/cancelar` · `/pagamento/webhook` · `/sugestoes` · `GET /pagamento/:id` · `/sessoes/:id/pedidos` · `/config` · `/info` · `POST /recados` · `GET /recados/atual` · `GET /recados/sessao/:session_id` · `POST /vales/resgatar` · `GET /cartazes` · `POST /cartazes/:id/exibido` · `GET /youtube/buscar?q=&session_id=` · `POST /youtube/comprar` (201 = já estava na casa e entrou na fila; 202 = cobrado, sendo baixada) · `GET /youtube/pedidos/:session_id` · `/eventos` (SSE; `?tela=1` identifica o monitor; o evento `youtube` avisa quando a música pedida entrou na fila ou falhou)
 
+Com `CELULAR=1`, de fora deste computador passam só as rotas que o app do cliente usa (acervo, sessão e fila do próprio aparelho, Pix, sugestões, recados, vales e músicas da internet); `/quiosque`, `/cartazes` e `/admin` continuam locais. A lista exata e a regra de quem conta como "este computador" estão em `backend/middleware/acesso.js`.
+
 Admin (`Authorization: Bearer <token>` de `POST /api/admin/login`): `/admin/stats`, `/admin/biblioteca`, `/admin/cds/adicionar` (multipart), `GET|POST /admin/importacao` (varre e importa a pasta `_importar`), `PUT|DELETE /admin/cds/:id`, `/admin/cadastros`, `/admin/categorias`, `/admin/artistas`, `/admin/player` (+ `pular`, `pausar`, `retomar`), `PUT /admin/automatico`, `GET|POST /admin/cortesia`, `GET|PUT /admin/regras`, `GET /admin/sugestoes` (+ `PUT /admin/sugestoes/:id`), `GET /admin/sistema`, `GET|POST /admin/backups` (+ `GET /admin/backups/:arquivo`), `GET /admin/relatorio` e `/admin/relatorio.csv`, `DELETE /admin/fila/:id`, `GET /admin/musicas?q=` (busca que inclui as ocultas), `POST /admin/fila/casa`, `PUT /admin/musicas/:id/oculta`, `POST /admin/acervo/ocultar-sem-arquivo`, `PUT /admin/volume`, `/admin/movimentacoes`, `PUT /admin/musicas/:id/preco`, `GET /admin/saude`, `GET|PUT /admin/volume-parelho` (+ `POST …/analisar`, `…/cancelar`), `GET|POST /admin/vinhetas` (+ `PUT|DELETE /:id`, `GET /:id/audio`, `PUT /config`), `GET|POST /admin/cartazes` (+ `PUT|DELETE /:id`, `PUT /config`), `GET /admin/recados` (+ `PUT /config`, `POST /:id/aprovar|recusar`), `GET|POST /admin/vales` (+ `GET /:lote`, `GET /:lote/qrs`, `DELETE /:lote`), `GET|PUT /admin/alertas` (+ `POST /teste`, `POST /fechamento`, `GET /conversas`), `GET /admin/youtube` (+ `PUT /config`, `POST /verificar`, `POST /atualizar`).
 
 ## Limitações conhecidas
+
+- **Pedido pelo celular**: testado no computador de desenvolvimento (navegador de verdade, pagamento simulado). Ainda **não** foi testado com celular de cliente no WiFi de uma casa, com Pix real vindo do celular, por túnel na internet, nem no instalador do Windows (incluindo abrir o telão sozinho na TV de segundo monitor). Pelo celular só há Pix; o saldo fica guardado no navegador do aparelho (limpar os dados do navegador perde o acesso a ele).
 
 - Outros provedores (ex.: PagSeguro) não estão implementados: basta criar um arquivo em `backend/services/gateways/` com a mesma interface (`criarCobranca`, `consultar`, `extrairPixId`) e registrá-lo em `index.js`.
 - O backup automático cobre o banco, não a pasta de músicas. Para não ficar só neste computador, defina `BACKUP_COPIA_DIR` com uma pasta da nuvem (OneDrive, Google Drive) ou de um pendrive: cada backup é copiado para lá também (se a pasta estiver indisponível, o backup local sai do mesmo jeito e *Sistema* avisa). Copie a pasta `musicas` à parte de vez em quando.

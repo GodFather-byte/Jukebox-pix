@@ -58,6 +58,18 @@ function atualizarEnv(texto, valores) {
   return `${linhas.join('\n')}\n`;
 }
 
+// Endereço que só alcança quem está na rede da casa (IP privado ou nome .local). Igual ao de backend/rede.js.
+function ehEnderecoDaRede(endereco) {
+  const nome = endereco.hostname;
+  if (nome.endsWith('.local')) return true;
+  const p = nome.split('.').map(Number);
+  if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  return p[0] === 10 || (p[0] === 192 && p[1] === 168) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 169 && p[1] === 254);
+}
+
+// VALOR_MIN do .env como a tela mostra: o que não for número inteiro vira o padrão de fábrica.
+const valorMinDe = (values) => (Number.isInteger(Number(values.VALOR_MIN)) && Number(values.VALOR_MIN) > 0 ? Number(values.VALOR_MIN) : 10);
+
 // Sugestão para a tela: só letras e números fáceis de ler e de digitar no celular (sem 0/O, 1/l/I).
 function senhaAleatoria(tamanho = 14) {
   const letras = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -68,11 +80,21 @@ function senhaAleatoria(tamanho = 14) {
 function lerConfiguracao(directory) {
   const file = path.join(directory, '.env');
   if (!fs.existsSync(file)) {
-    return { existe: false, modo: 'producao', nomeLocal: '', senha: senhaAleatoria(), porta: 3000, temToken: false, terminal: '', noteiroPorta: '', tecladoPerfil: 'padrao', acervoExterno: '', iniciarComSistema: true };
+    return {
+      existe: false, modo: 'producao', nomeLocal: '', senha: senhaAleatoria(), porta: 3000, temToken: false, terminal: '', noteiroPorta: '', tecladoPerfil: 'padrao', acervoExterno: '', iniciarComSistema: true,
+      celular: false, urlPublica: '', wifiNome: '', wifiSenha: '', valorMin: 10, telaInicial: 'maquina',
+    };
   }
   const values = dotenv.parse(fs.readFileSync(file));
   return {
     existe: true,
+    // Pedido pelo celular: o cliente abre o QR do telão, escolhe e paga o Pix no aparelho dele.
+    celular: values.CELULAR === '1',
+    urlPublica: values.PUBLIC_URL || '',
+    wifiNome: values.WIFI_NOME || '',
+    wifiSenha: values.WIFI_SENHA || '',
+    valorMin: valorMinDe(values),
+    telaInicial: values.TELA_INICIAL === 'telao' ? 'telao' : 'maquina',
     modo: values.DESKTOP_MODE === 'teste' ? 'teste' : 'producao',
     nomeLocal: values.NOME_LOCAL || '',
     senha: values.ADMIN_PASSWORD || '',
@@ -108,11 +130,41 @@ function salvarConfiguracao(directory, campos) {
     throw new Error('Pasta de músicas da outra jukebox: informe o caminho completo (ex.: /media/jukebox/HD/home/jkb/musicas).');
   }
 
+  // Pedido pelo celular (QR no telão). O endereço é opcional: sem ele o cliente entra pelo WiFi da casa.
+  // Na internet só com https (o endereço leva a chave do saldo de cada celular); http vale só para o IP deste
+  // computador na rede da casa, para quando a detecção automática escolhe a placa de rede errada.
+  const celular = Boolean(campos.celular);
+  const urlPublica = String(campos.urlPublica ?? '').trim().replace(/\/+$/, '');
+  if (urlPublica) {
+    let endereco = null;
+    try { endereco = new URL(urlPublica); } catch { /* cai na mensagem abaixo */ }
+    const aceito = endereco && !endereco.username && !endereco.password && !endereco.search && !endereco.hash
+      && endereco.pathname === '/'
+      && (endereco.protocol === 'https:' || (endereco.protocol === 'http:' && ehEnderecoDaRede(endereco)));
+    if (!aceito) {
+      throw new Error('Endereço na internet: use o endereço completo com https:// (ex.: https://musica.seudominio.com.br). '
+        + 'Com http:// só vale o endereço deste computador na rede (ex.: http://192.168.0.10:3000).');
+    }
+  }
+  const wifiNome = String(campos.wifiNome ?? '').trim();
+  const wifiSenha = String(campos.wifiSenha ?? '');
+  if (wifiNome.length > 32) throw new Error('O nome do WiFi pode ter no máximo 32 letras.');
+  if (wifiSenha.length > 63 || /[\r\n]/.test(wifiSenha)) throw new Error('A senha do WiFi pode ter no máximo 63 caracteres.');
+  if (wifiSenha && !wifiNome) throw new Error('Informe o nome do WiFi junto com a senha.');
+  const telaInicial = campos.telaInicial === 'telao' ? 'telao' : 'maquina';
+
   const file = path.join(directory, '.env');
   const existia = fs.existsSync(file);
   if (!existia) createSettings(directory, modo);
   const anterior = fs.readFileSync(file, 'utf8');
   const atuais = dotenv.parse(anterior);
+  // Menor valor de uma compra (Pix e cartão). Quem não mexe no campo mantém o que já estava (R$ 10 de fábrica).
+  const valorMin = campos.valorMin === undefined || campos.valorMin === '' ? valorMinDe(atuais) : Number(campos.valorMin);
+  const valorMax = Number(atuais.VALOR_MAX || 50);
+  if (!Number.isInteger(valorMin) || valorMin < 1 || valorMin > valorMax) {
+    if (!existia) fs.rmSync(file);
+    throw new Error(`Menor valor da compra: informe um número inteiro de 1 a ${valorMax}.`);
+  }
   if (modo === 'producao' && !token && !atuais.MERCADOPAGO_ACCESS_TOKEN?.trim()) {
     if (!existia) fs.rmSync(file);
     throw new Error('Para atender clientes, cole o Access Token da sua conta Mercado Pago.');
@@ -126,14 +178,24 @@ function salvarConfiguracao(directory, campos) {
     NOTEIRO_PORTA: noteiroPorta,
     ACERVO_EXTERNO_DIR: acervoExterno,
     INICIAR_COM_SISTEMA: campos.iniciarComSistema ? '1' : '0',
+    CELULAR: celular ? '1' : '0',
+    PUBLIC_URL: urlPublica,
+    WIFI_NOME: wifiNome,
+    WIFI_SENHA: wifiSenha,
+    VALOR_MIN: String(valorMin),
+    TELA_INICIAL: telaInicial,
   };
   if (token) valores.MERCADOPAGO_ACCESS_TOKEN = token;
-  // Rede, provedor e player só mudam junto com o modo: ajuste manual do dono (PLAYER=vlc, HOST=IP) fica.
-  if (atuais.DESKTOP_MODE !== modo || !existia) {
+  // Provedor e player só mudam junto com o modo: ajuste manual do dono (PLAYER=vlc) fica.
+  const mudouModo = atuais.DESKTOP_MODE !== modo || !existia;
+  if (mudouModo) {
     Object.assign(valores, modo === 'teste'
-      ? { HOST: '127.0.0.1', PAYMENT_PROVIDER: 'mock', PLAYER: 'sim' }
-      : { HOST: '127.0.0.1', PAYMENT_PROVIDER: 'mercadopago', PLAYER: 'auto' });
+      ? { PAYMENT_PROVIDER: 'mock', PLAYER: 'sim' }
+      : { PAYMENT_PROVIDER: 'mercadopago', PLAYER: 'auto' });
   }
+  // A rede acompanha o pedido pelo celular: ligado, o servidor ouve o WiFi; desligado, só este computador.
+  // Sem mudança nesses dois, um HOST escrito à mão pelo dono (um IP fixo, por exemplo) fica como está.
+  if (mudouModo || (atuais.CELULAR === '1') !== celular) valores.HOST = celular ? '0.0.0.0' : '127.0.0.1';
   if (!atuais.ADMIN_SECRET || atuais.ADMIN_SECRET.length < 32) valores.ADMIN_SECRET = crypto.randomBytes(32).toString('hex');
   fs.writeFileSync(file, atualizarEnv(anterior, valores), { mode: 0o600 });
   try {
@@ -174,8 +236,19 @@ function readSettings(directory, inherited = process.env, ferramentas = {}) {
     PORT: String(port),
   });
   for (const [chave, valor] of Object.entries(ferramentas)) if (!env[chave]) env[chave] = valor; // "MPV_PATH=" vazio
-  if (test) Object.assign(env, { HOST: '127.0.0.1', PAYMENT_PROVIDER: 'mock', PLAYER: values.PLAYER || 'sim', PUBLIC_URL: '' });
-  return { env, port, test, iniciarComSistema: values.INICIAR_COM_SISTEMA === '1' };
+  const celular = values.CELULAR === '1';
+  // No teste os créditos são grátis: nunca vai para a internet, e só ouve o WiFi se o dono ligou o pedido pelo
+  // celular (para experimentar com o próprio aparelho antes de cobrar de verdade). Mesmo assim a rede alcança só
+  // as rotas do cliente: ACESSO_REDE (que abriria a tela da máquina e o painel) não vale no teste.
+  if (test) {
+    Object.assign(env, {
+      HOST: celular ? '0.0.0.0' : '127.0.0.1', PAYMENT_PROVIDER: 'mock', PLAYER: values.PLAYER || 'sim', PUBLIC_URL: '', ACESSO_REDE: '0',
+    });
+  }
+  return {
+    env, port, test, celular, iniciarComSistema: values.INICIAR_COM_SISTEMA === '1',
+    telaInicial: values.TELA_INICIAL === 'telao' ? 'telao' : 'maquina',
+  };
 }
 
 const externalHosts = new Set(['github.com', 'www.mercadopago.com.br', 'mpv.io', 'www.videolan.org']);

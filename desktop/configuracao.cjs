@@ -85,7 +85,7 @@ function abrirConfiguracao({ dataDir, ferramentas, erro }) {
     return aberta.promessa;
   }
   const janela = new BrowserWindow({
-    width: 780, height: 860, minWidth: 420, title: 'Configurar o Jukebox Pix', autoHideMenuBar: true,
+    width: 780, height: 900, minWidth: 420, title: 'Configurar o Jukebox Pix', autoHideMenuBar: true,
     backgroundColor: '#0f0b1a',
     webPreferences: {
       preload: path.join(__dirname, 'configurar-preload.cjs'),

@@ -3,6 +3,8 @@
 // (saldo) vão apenas pra conexão dona daquele session_id, que funciona como senha.
 const clientes = new Set();
 let encerrando = false;
+// Cada celular aberto segura uma conexão. Passou disto, o aparelho novo fica só com a consulta de reserva (a cada 15 s).
+const MAX_CONEXOES = 400;
 
 // O monitor (/tela) se identifica na conexão. Recado pago só é aceito com um telão ligado,
 // e os celulares precisam saber quando ele liga ou desliga.
@@ -22,7 +24,7 @@ function avisarMudancaDeTelas() {
 }
 
 export function conectar(req, res, sessionId = null, { tela = false } = {}) {
-  if (encerrando) return res.status(503).end();
+  if (encerrando || clientes.size >= MAX_CONEXOES) return res.status(503).end();
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',

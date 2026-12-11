@@ -97,10 +97,18 @@ async function procurarPortas() {
 function atualizarModo() {
   const producao = modo() === 'producao';
   $('secao-pix').hidden = !producao;
-  $('titulo-noteiro').textContent = `${producao ? 4 : 3}. Noteiro (dinheiro)`;
-  $('titulo-ferramentas').textContent = `${producao ? 5 : 4}. Som e ferramentas`;
+  $('titulo-noteiro').textContent = `${producao ? 5 : 4}. Noteiro (dinheiro)`;
+  $('titulo-ferramentas').textContent = `${producao ? 6 : 5}. Som e ferramentas`;
   $('salvar').textContent = dados.existe ? 'Salvar e reiniciar' : 'Salvar e abrir';
   desenharFerramentas();
+}
+
+// As opções do pedido pelo celular só aparecem com ele ligado. Ao ligar, o mínimo de fábrica (R$ 10, pensado para
+// a máquina de bar) desce para R$ 1: pelo celular o normal é pagar uma música por vez.
+function atualizarCelular(ligouAgora = false) {
+  const ligado = $('celular').checked;
+  $('opcoes-celular').hidden = !ligado;
+  if (ligouAgora && ligado && Number($('valorMin').value) === 10) $('valorMin').value = 1;
 }
 
 async function testar() {
@@ -132,6 +140,12 @@ async function salvar(evento) {
       acervoExterno: $('acervoExterno').value,
       porta: Number($('porta').value),
       iniciarComSistema: $('iniciarComSistema').checked,
+      celular: $('celular').checked,
+      telaInicial: $('celular').checked ? $('telaInicial').value : 'maquina',
+      valorMin: $('valorMin').value,
+      wifiNome: $('wifiNome').value,
+      wifiSenha: $('wifiSenha').value,
+      urlPublica: $('urlPublica').value,
     });
     if (!r.ok) mostrarAviso($('erro'), r.erro, 'erro');
   } finally {
@@ -152,12 +166,20 @@ async function iniciar() {
   $('acervoExterno').value = dados.acervoExterno;
   $('tecladoPerfil').value = dados.tecladoPerfil;
   $('iniciarComSistema').checked = dados.iniciarComSistema;
+  $('celular').checked = dados.celular;
+  $('telaInicial').value = dados.telaInicial;
+  $('valorMin').value = dados.valorMin;
+  $('wifiNome').value = dados.wifiNome;
+  $('wifiSenha').value = dados.wifiSenha;
+  $('urlPublica').value = dados.urlPublica;
+  atualizarCelular();
   if (dados.temToken) $('token').placeholder = 'Já preenchido. Deixe em branco para manter.';
   if (dados.existe) $('subtitulo').textContent = 'As mudanças valem assim que o jukebox reiniciar.';
   if (dados.erro) mostrarAviso($('erro-inicial'), dados.erro, 'erro');
   atualizarModo();
 
   for (const radio of document.querySelectorAll('input[name=modo]')) radio.addEventListener('change', atualizarModo);
+  $('celular').addEventListener('change', () => atualizarCelular(true));
   $('gerar').addEventListener('click', () => { $('senha').value = gerarSenha(); });
   $('copiar').addEventListener('click', () => window.jukebox.copiar($('senha').value));
   $('mostrar-token').addEventListener('click', () => {
