@@ -370,7 +370,16 @@ mark { background: rgba(0, 212, 255, 0.28); color: inherit; border-radius: 3px; 
 .tela h1 { font-size: clamp(1.6rem, 2.6vw, 2.6rem); }
 .tela h2 { margin-bottom: 12px; font-size: clamp(1.1rem, 1.6vw, 1.5rem); }
 .tela-qr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; min-height: 0; text-align: center; padding: 2vh 24px; background: linear-gradient(160deg, var(--superficie-2), var(--superficie)); border: 1px solid rgba(255, 20, 147, 0.4); border-radius: 20px; }
-.tela-qr img { width: min(100%, 42vh); padding: 12px; background: #fff; border-radius: 16px; }
+/* O QR é lido de longe, com a TV na parede: ocupa o que a coluna deixar. */
+.tela-qr img { width: min(100%, 48vh); padding: 12px; background: #fff; border-radius: 16px; }
+/* Pedido pelo celular: a chamada, e o QR do WiFi (menor, ao lado do aviso) para quem está sem internet. */
+.tela-chamada { margin: 0; font-family: var(--fonte-titulo); font-weight: 700; font-size: clamp(1.1rem, 1.9vw, 1.9rem); line-height: 1.2; }
+.tela-chamada b { color: var(--ciano); }
+.tela-qr:has(.tela-wifi) .tela-qr-app { width: min(100%, 42vh); }
+.tela-wifi { display: flex; align-items: center; gap: 14px; max-width: 100%; text-align: left; }
+.tela-wifi img { flex: none; width: clamp(64px, 12vh, 140px); padding: 6px; border-radius: 10px; }
+.tela-wifi small { font-size: clamp(0.8rem, 1.1vw, 1.05rem); color: var(--texto-2); }
+.tela-wifi b { color: var(--texto); }
 .tela-passos { font-size: clamp(0.95rem, 1.4vw, 1.4rem); line-height: 1.6; margin: 0; }
 .tela-passos b { color: var(--rosa); }
 .tela-qr code { padding: 6px 14px; background: rgba(0, 0, 0, 0.4); border-radius: 8px; font-size: clamp(0.9rem, 1.3vw, 1.2rem); color: var(--ciano); }

@@ -55,8 +55,43 @@
       </label>
     </section>
 
+    <section>
+      <h2>3. Pedido pelo celular (TV e QR code)</h2>
+      <label class="campo marcar">
+        <input type="checkbox" id="celular">
+        <span>Os clientes escolhem e pagam pelo celular
+          <small>O telão mostra um QR code: o cliente aponta a câmera, escolhe a música e paga o Pix no aparelho dele.
+            Cada celular tem o seu saldo. A tela do jukebox continua funcionando.</small></span>
+      </label>
+      <div id="opcoes-celular" hidden>
+        <label class="campo">Tela que abre neste computador
+          <select id="telaInicial">
+            <option value="maquina">Tela do jukebox (toque ou botões da máquina)</option>
+            <option value="telao">Telão: o que está tocando, a fila e o QR code (computador ligado na TV)</option>
+          </select>
+        </label>
+        <label class="campo">Menor valor de uma compra (R$)
+          <input id="valorMin" type="number" min="1" max="50" step="1">
+          <small>Cada música custa 1 crédito = R$ 1,00. Com R$ 1 o cliente paga uma música por vez.</small>
+        </label>
+        <label class="campo">WiFi da casa (opcional)
+          <span class="linha">
+            <input id="wifiNome" maxlength="32" placeholder="Nome da rede" spellcheck="false">
+            <input id="wifiSenha" maxlength="63" placeholder="Senha da rede" spellcheck="false">
+          </span>
+          <small>O celular do cliente precisa estar no mesmo WiFi deste computador. Preenchendo aqui, o telão mostra
+            também um QR code que conecta o cliente na rede.</small>
+        </label>
+        <label class="campo">Endereço na internet (opcional)
+          <input id="urlPublica" placeholder="https://musica.seudominio.com.br" spellcheck="false">
+          <small>Para o cliente pedir pelo 4G, sem entrar no WiFi. Exige um túnel (Cloudflare Tunnel) apontando para
+            este computador. Em branco, vale o WiFi da casa.</small>
+        </label>
+      </div>
+    </section>
+
     <section id="secao-pix">
-      <h2 id="titulo-pix">3. Pix e cartão (Mercado Pago)</h2>
+      <h2 id="titulo-pix">4. Pix e cartão (Mercado Pago)</h2>
       <label class="campo">Access Token de produção
         <span class="linha">
           <input id="token" type="password" spellcheck="false" placeholder="APP_USR-...">

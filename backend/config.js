@@ -27,6 +27,11 @@ export const config = {
   urlPublica: env.PUBLIC_URL || null,
   // O cliente escolhe e paga só no jukebox. ACESSO_REDE=1 libera de novo o acesso pela rede (painel no celular do dono etc.).
   acessoRede: env.ACESSO_REDE === '1' || env.ACESSO_REDE === 'true',
+  // Pedido pelo celular: o cliente aponta a câmera para o QR do telão, escolhe e paga o Pix no aparelho dele.
+  // De fora da máquina só passam as rotas do cliente (backend/middleware/acesso.js). De fábrica fica desligado.
+  celular: env.CELULAR === '1' || env.CELULAR === 'true',
+  // WiFi da casa (opcional): com ele o telão mostra também o QR que conecta o celular na rede.
+  wifi: { nome: env.WIFI_NOME?.trim() || '', senha: env.WIFI_SENHA ?? '' },
   nomeLocal: env.NOME_LOCAL || 'Jukebox',
 
   raiz,
@@ -124,7 +129,8 @@ export const config = {
 };
 
 // Botões de valor da tela de créditos: os de sempre que cabem na faixa, com o mínimo e o máximo sempre presentes.
-config.valoresPix = [...new Set([config.valorMin, 10, 20, 30, 50, config.valorMax])]
+// Casa que vende a partir de R$ 1 ou R$ 2 (pedido pelo celular) ganha os valores miúdos no lugar do R$ 30.
+config.valoresPix = [...new Set([config.valorMin, ...(config.valorMin < 10 ? [2, 5, 10, 20] : [10, 20, 30, 50]), config.valorMax])]
   .filter((v) => v >= config.valorMin && v <= config.valorMax)
   .sort((a, b) => a - b)
   .slice(0, 6);

@@ -228,3 +228,64 @@ test('placa de botões JukeLinux: perfil vai para o .env e, sem noteiro na seria
   ({ env } = readSettings(dir, {}));
   assert.deepEqual([env.TECLADO_PERFIL, env.NOTEIRO], ['padrao', 'desligado']);
 });
+
+test('pedido pelo celular: a tela grava no .env, a rede acompanha a escolha e o endereço público precisa ser https', (t) => {
+  const dir = directory(t);
+  const base = { modo: 'producao', senha: 'senha-bem-forte', porta: 3000, token: 'APP_USR-x' };
+  assert.deepEqual(
+    (({ celular, urlPublica, wifiNome, valorMin, telaInicial }) => ({ celular, urlPublica, wifiNome, valorMin, telaInicial }))(lerConfiguracao(dir)),
+    { celular: false, urlPublica: '', wifiNome: '', valorMin: 10, telaInicial: 'maquina' },
+    'de fábrica: só a tela da máquina, com os valores de sempre',
+  );
+
+  salvarConfiguracao(dir, base);
+  let lido = readSettings(dir, {});
+  assert.deepEqual([lido.env.CELULAR, lido.env.HOST, lido.env.VALOR_MIN, lido.celular, lido.telaInicial], ['0', '127.0.0.1', '10', false, 'maquina']);
+
+  salvarConfiguracao(dir, { ...base, celular: true, telaInicial: 'telao', valorMin: '1', wifiNome: ' Adega do Zé ', wifiSenha: 'senha com espaço#1', urlPublica: 'https://musica.exemplo.com.br/' });
+  lido = readSettings(dir, {});
+  assert.deepEqual([lido.env.CELULAR, lido.env.HOST, lido.env.VALOR_MIN, lido.celular, lido.telaInicial], ['1', '0.0.0.0', '1', true, 'telao']);
+  assert.equal(lido.env.PUBLIC_URL, 'https://musica.exemplo.com.br', 'sem a barra do fim');
+  assert.deepEqual([lido.env.WIFI_NOME, lido.env.WIFI_SENHA], ['Adega do Zé', 'senha com espaço#1'], 'senha com espaço e # volta igual');
+  const tela = lerConfiguracao(dir);
+  assert.deepEqual([tela.celular, tela.telaInicial, tela.valorMin, tela.wifiNome, tela.wifiSenha, tela.urlPublica],
+    [true, 'telao', 1, 'Adega do Zé', 'senha com espaço#1', 'https://musica.exemplo.com.br']);
+
+  // Sem mexer no celular, um HOST escrito à mão pelo dono fica; desligando, o servidor volta a ouvir só este computador.
+  fs.writeFileSync(path.join(dir, '.env'), fs.readFileSync(path.join(dir, '.env'), 'utf8').replace('HOST=0.0.0.0', 'HOST=192.168.0.10'));
+  salvarConfiguracao(dir, { ...base, celular: true, valorMin: '2' });
+  assert.equal(readSettings(dir, {}).env.HOST, '192.168.0.10');
+  salvarConfiguracao(dir, { ...base, celular: false });
+  lido = readSettings(dir, {});
+  assert.deepEqual([lido.env.CELULAR, lido.env.HOST, lido.env.VALOR_MIN, lido.telaInicial], ['0', '127.0.0.1', '2', 'maquina']);
+
+  // O IP deste computador na rede pode ser escrito à mão (detecção automática na placa errada): aí vale http.
+  salvarConfiguracao(dir, { ...base, celular: true, urlPublica: 'http://192.168.0.10:3000' });
+  assert.equal(readSettings(dir, {}).env.PUBLIC_URL, 'http://192.168.0.10:3000');
+
+  for (const [campos, erro] of [
+    [{ urlPublica: 'http://musica.exemplo.com.br' }, /https:\/\//],
+    [{ urlPublica: 'http://8.8.8.8:3000' }, /https:\/\//],
+    [{ urlPublica: 'https://usuario:senha@exemplo.com.br' }, /https:\/\//],
+    [{ urlPublica: 'https://musica.exemplo.com.br/pasta' }, /https:\/\//],
+    [{ urlPublica: 'musica.exemplo.com.br' }, /https:\/\//],
+    [{ wifiSenha: 'sem-nome' }, /nome do WiFi/],
+    [{ wifiNome: 'x'.repeat(33) }, /32 letras/],
+    [{ valorMin: '0' }, /Menor valor/],
+    [{ valorMin: '51' }, /Menor valor/],
+    [{ valorMin: '1.5' }, /Menor valor/],
+  ]) assert.throws(() => salvarConfiguracao(dir, { ...base, celular: true, ...campos }), erro, JSON.stringify(campos));
+});
+
+test('teste com o pedido pelo celular ligado ouve o WiFi, mas nunca um endereço público', (t) => {
+  const dir = directory(t);
+  salvarConfiguracao(dir, { modo: 'teste', senha: 'senha-bem-forte', porta: 3000, celular: true, urlPublica: 'https://musica.exemplo.com.br', valorMin: '1' });
+  const { env, test: emTeste, celular } = readSettings(dir, {});
+  assert.deepEqual([emTeste, celular, env.HOST, env.PUBLIC_URL, env.PAYMENT_PROVIDER], [true, true, '0.0.0.0', '', 'mock']);
+  // Mesmo que o .env peça a rede inteira, no teste o WiFi alcança só as rotas do cliente.
+  fs.appendFileSync(path.join(dir, '.env'), 'ACESSO_REDE=1\n');
+  assert.equal(readSettings(dir, {}).env.ACESSO_REDE, '0');
+  // VALOR_MIN estragado no .env não trava a tela: ela mostra o padrão de fábrica.
+  fs.appendFileSync(path.join(dir, '.env'), 'VALOR_MIN=abc\n');
+  assert.equal(lerConfiguracao(dir).valorMin, 10);
+});

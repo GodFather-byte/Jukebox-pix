@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { db, agora, novoId, ehSessaoInterna, SESSAO_CASA, SESSAO_SISTEMA } from '../database.js';
 import { config } from '../config.js';
 
@@ -74,20 +75,31 @@ export function expirarSessoes() {
   return vencidas.map((s) => s.id);
 }
 
-// Sessões abandonadas (nunca pagaram nem tocaram nada) não precisam ficar no banco.
+// Sessões abandonadas (nunca pagaram nem tocaram nada) não precisam ficar no banco. Com o pedido pelo celular cada
+// aparelho que abre o app cria uma: saem as vazias criadas há mais de um dia (com os créditos sem vencer, a data de
+// vencimento nunca chega), menos a da máquina e as que ainda têm algo a caminho (música da internet, recado).
 export function limparSessoesVazias() {
   const limite = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
   db.prepare(`
     DELETE FROM sessoes
-     WHERE saldo = 0 AND saldo_cortesia = 0 AND expira_em < ?
+     WHERE saldo = 0 AND saldo_cortesia = 0 AND (expira_em < @limite OR criado_em < @limite)
+       AND id NOT IN (@sistema, @casa)
+       AND id <> COALESCE((SELECT valor FROM configuracoes WHERE chave = 'sessao_quiosque'), '')
        AND NOT EXISTS (SELECT 1 FROM pagamentos p WHERE p.session_id = sessoes.id)
        AND NOT EXISTS (SELECT 1 FROM fila f WHERE f.session_id = sessoes.id)
-  `).run(limite);
+       AND NOT EXISTS (SELECT 1 FROM pedidos_youtube y WHERE y.session_id = sessoes.id AND y.status = 'baixando')
+       AND NOT EXISTS (SELECT 1 FROM recados r WHERE r.session_id = sessoes.id AND r.status IN ('pendente', 'aprovado', 'exibindo'))
+  `).run({ limite, sistema: SESSAO_SISTEMA, casa: SESSAO_CASA });
 }
 
-// Quem pediu, como aparece na fila. Todo cliente pede na tela do jukebox; o id da sessão (que vale como senha) nunca sai.
+// Quem pediu, como aparece na fila e no telão. O id da sessão (que vale como senha do saldo) nunca sai: o celular de
+// cada cliente vira um apelido estável ("Convidado 4F2A") e o que foi pedido na tela da máquina é "Pedido no jukebox".
+let consultaDoQuiosque; // preparada uma vez: a fila inteira passa por aqui a cada atualização de cada celular
 export function rotulo(sessionId) {
   if (sessionId === SESSAO_SISTEMA) return 'Playlist automática';
   if (sessionId === SESSAO_CASA) return 'Pedido da casa';
-  return 'Pedido no jukebox';
+  consultaDoQuiosque ??= db.prepare("SELECT valor FROM configuracoes WHERE chave = 'sessao_quiosque'");
+  if (sessionId === consultaDoQuiosque.get()?.valor) return 'Pedido no jukebox';
+  const marca = crypto.createHash('sha256').update(String(sessionId)).digest('hex');
+  return `Convidado ${marca.slice(0, 4).toUpperCase()}`;
 }

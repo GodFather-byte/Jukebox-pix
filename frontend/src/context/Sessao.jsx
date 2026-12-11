@@ -8,6 +8,30 @@ export const useSessao = () => useContext(SessaoContext);
 
 const METODOS_PADRAO = { pix: true, cartao: false, nota: false };
 
+// No celular a sessão (o saldo) é do aparelho: o id fica guardado nele e vale como senha do saldo.
+export const CHAVE_SESSAO = 'jukebox_sessao';
+const lerGuardada = () => {
+  try { return localStorage.getItem(CHAVE_SESSAO); } catch { return null; }
+};
+const guardar = (id) => {
+  try { localStorage.setItem(CHAVE_SESSAO, id); } catch { /* aba anônima: a sessão dura só esta aba */ }
+};
+
+async function sessaoDoAparelho() {
+  const id = lerGuardada();
+  let atual = null;
+  if (id) {
+    try {
+      atual = await api(`/sessoes/${encodeURIComponent(id)}`);
+    } catch (erro) {
+      if (erro.status !== 404) throw erro; // 404: o jukebox não conhece mais esta sessão (banco novo): nasce outra
+    }
+  }
+  atual ??= await api('/sessoes', { metodo: 'POST' });
+  guardar(atual.id);
+  return atual;
+}
+
 const FILA_VAZIA = { agora_tocando: null, fila: [], total_aguardando: 0 };
 
 // Regras da casa (vendas, prioridade, limites, aviso): o servidor avisa quando o dono muda.
@@ -25,7 +49,8 @@ const CONFIG_PADRAO = {
   aviso: '',
 };
 
-export function SessaoProvider({ children }) {
+// `celular`: o app do cliente no aparelho dele (sessão própria, só Pix). Sem isso é a tela da máquina.
+export function SessaoProvider({ children, celular = false }) {
   const [sessao, setSessao] = useState(null);
   const [erroConexao, setErroConexao] = useState(null);
   const [fila, setFila] = useState(FILA_VAZIA);
@@ -39,22 +64,29 @@ export function SessaoProvider({ children }) {
   // Formas de pagamento deste jukebox (Pix sempre; cartão e notas quando a maquininha e o noteiro existem).
   const [quiosque, setQuiosque] = useState({ metodos: METODOS_PADRAO, modo_teste: false });
 
-  // O jukebox é um aparelho só: a sessão (e o saldo) é a do quiosque, a mesma para quem chegar na tela.
+  // Na máquina o jukebox é um aparelho só: a sessão (e o saldo) é a do quiosque, a mesma para quem chegar na tela.
+  // No celular cada aparelho tem a sua.
   useEffect(() => {
     let ativo = true;
-    api('/quiosque')
-      .then((q) => {
+    const carregar = celular
+      ? Promise.all([sessaoDoAparelho(), api('/info')]).then(([s, info]) => {
+        if (!ativo) return;
+        setSessao(s);
+        setQuiosque({ metodos: METODOS_PADRAO, modo_teste: info.modo_teste });
+      })
+      : api('/quiosque').then((q) => {
         if (!ativo) return;
         setSessao(q.sessao);
         definirTeclado(q.teclado);
         setQuiosque({ metodos: q.metodos, modo_teste: q.modo_teste });
-        setErroConexao(null);
-      })
+      });
+    carregar
+      .then(() => ativo && setErroConexao(null))
       .catch((erro) => ativo && setErroConexao(erro.message));
     return () => {
       ativo = false;
     };
-  }, [tentativa]);
+  }, [tentativa, celular]);
 
   const sessionId = sessao?.id;
 
@@ -67,8 +99,8 @@ export function SessaoProvider({ children }) {
 
   useEffect(() => {
     if (!sessionId) return undefined;
-    // tela=1: esta tela conta como telão ligado (recados pagos podem ir ao ar).
-    const eventos = new EventSource(`/api/eventos?session_id=${sessionId}&tela=1`);
+    // tela=1: a tela da máquina conta como telão ligado (recados pagos podem ir ao ar). O celular não é telão.
+    const eventos = new EventSource(`/api/eventos?session_id=${sessionId}${celular ? '' : '&tela=1'}`);
     let ativo = true;
     let avisoQueda;
 
@@ -103,7 +135,7 @@ export function SessaoProvider({ children }) {
     };
 
     return () => { ativo = false; clearTimeout(avisoQueda); eventos.close(); };
-  }, [sessionId, recarregarPreparando]);
+  }, [sessionId, recarregarPreparando, celular]);
 
   // Rede de segurança: enquanto há música sendo baixada, confere de vez em quando (caso o aviso em tempo real se perca).
   useEffect(() => {
@@ -140,6 +172,7 @@ export function SessaoProvider({ children }) {
     versoes,
     config,
     quiosque,
+    celular,
     erroConexao,
     preparando,
     conectado,
@@ -147,7 +180,7 @@ export function SessaoProvider({ children }) {
     adicionarMusica,
     tentarNovamente: () => setTentativa((n) => n + 1),
     atualizarSessao: (dados) => setSessao((s) => ({ ...s, ...dados })),
-  }), [sessao, fila, versoes, config, quiosque, erroConexao, preparando, conectado, recarregarPreparando, adicionarMusica]);
+  }), [sessao, fila, versoes, config, quiosque, celular, erroConexao, preparando, conectado, recarregarPreparando, adicionarMusica]);
 
   return <SessaoContext.Provider value={valor}>{children}</SessaoContext.Provider>;
 }

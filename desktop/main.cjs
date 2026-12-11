@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, dialog, screen, shell, utilityProcess } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -63,10 +63,10 @@ function fail(code) {
   app.quit();
 }
 
-function windowFor(url, title) {
+function windowFor(url, title, tamanho = { width: 1280, height: 850 }) {
   const origin = new URL(url).origin;
   const win = new BrowserWindow({
-    width: 1280, height: 850, title,
+    ...tamanho, title,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false },
   });
   const guard = (event, destination) => {
@@ -91,6 +91,19 @@ function windowFor(url, title) {
   return win;
 }
 
+// Onde a janela principal abre. Mostrando o telão num computador com TV ligada como segundo monitor, ele vai para
+// a TV e o monitor principal fica livre (para o caixa, por exemplo). Com um monitor só, nada muda.
+function lugarDaJanela(telaInicial) {
+  if (telaInicial !== 'telao') return undefined;
+  try {
+    const principal = screen.getPrimaryDisplay();
+    const tv = screen.getAllDisplays().find((monitor) => monitor.id !== principal.id);
+    return tv ? { ...tv.bounds } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function installMenu(origin, info, settings) {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Jukebox Pix', submenu: [
@@ -103,7 +116,9 @@ function installMenu(origin, info, settings) {
         } else mainWindow = windowFor(`${origin}/tela`, settings.test ? 'Jukebox Pix — MODO DE TESTE LOCAL' : 'Jukebox Pix');
       } },
       { label: 'Painel administrativo', click: () => windowFor(`${origin}/admin`, 'Jukebox Pix — Administração') },
-      { label: 'Abrir telão (2º monitor)', click: () => windowFor(`${origin}/telao`, 'Jukebox Pix — Telão') },
+      { label: 'Abrir telão (TV ou 2º monitor)', click: () => windowFor(`${origin}/telao`, 'Jukebox Pix — Telão') },
+      // O que o cliente vê no celular dele, numa janela do tamanho de um celular.
+      { label: 'Ver o app do celular', enabled: settings.celular, click: () => windowFor(`${origin}/celular`, 'Jukebox Pix — Celular do cliente', { width: 420, height: 860 }) },
       { type: 'separator' },
       { label: 'Configurações…', click: configurarEReiniciar },
       { label: 'Abrir pasta de dados e logs', click: () => shell.openPath(dataDir) },
@@ -158,7 +173,9 @@ async function run() {
   if (settings.test && !smoke && erroConfig === null) {
     const { response } = await dialog.showMessageBox({
       type: 'warning', message: 'MODO DE TESTE LOCAL',
-      detail: 'Os créditos são grátis. O player pode ser simulado (sem áudio). Os celulares na rede não poderão acessar. Para atender clientes, use Jukebox Pix → Configurações.',
+      detail: settings.celular
+        ? 'Os créditos são grátis e o player pode ser simulado (sem áudio). O pedido pelo celular está ligado: quem estiver no WiFi também pede de graça. Para atender clientes, use Jukebox Pix → Configurações.'
+        : 'Os créditos são grátis. O player pode ser simulado (sem áudio). Os celulares na rede não poderão acessar. Para atender clientes, use Jukebox Pix → Configurações.',
       buttons: ['Continuar teste local', 'Fechar'], defaultId: 1, cancelId: 1,
     });
     if (response !== 0) return app.quit();
@@ -210,7 +227,9 @@ async function run() {
       const frontend = await fetch(`${origin}/tela`, { signal: AbortSignal.timeout(10000) });
       if (!frontend.ok || !(await frontend.text()).includes('<div id="raiz">')) throw new Error();
       installMenu(origin, info, settings);
-      mainWindow = windowFor(`${origin}/tela`, settings.test ? 'Jukebox Pix — MODO DE TESTE LOCAL' : 'Jukebox Pix');
+      // Computador ligado só na TV (os clientes pedem pelo celular): abre direto no telão, sem a tela de botões.
+      const inicial = settings.telaInicial === 'telao' ? 'telao' : 'tela';
+      mainWindow = windowFor(`${origin}/${inicial}`, settings.test ? 'Jukebox Pix — MODO DE TESTE LOCAL' : 'Jukebox Pix', lugarDaJanela(inicial));
       configurando = false;
       // Na boate a tela do jukebox ocupa o monitor todo (F11 ou Exibir → Tela cheia alterna; o menu volta com Alt).
       if (!smoke) {

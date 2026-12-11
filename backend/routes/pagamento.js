@@ -1,17 +1,31 @@
 import { Router } from 'express';
 import { config } from '../config.js';
 import { ErroApi } from '../erros.js';
+import { origemDe } from '../middleware/acesso.js';
+import { criarLimite } from '../middleware/limite.js';
 import { obterGateway } from '../services/gateways/index.js';
 import { cancelar, confirmar, iniciar, obter, sincronizarPorPixId } from '../services/pagamentos.js';
 
 const router = Router();
 
+// Cada Pix gerado é uma chamada ao Mercado Pago: um celular de fora não gera cobrança sem parar.
+const cobrancasPorAparelho = criarLimite({ janelaMs: 10 * 60_000, maximo: 20 });
+
 router.post('/iniciar', async (req, res) => {
+  // O celular do cliente só paga no Pix: a maquininha e o noteiro ficam na máquina, com quem está na frente dela.
+  const doCelular = Boolean(req.deFora) && !config.acessoRede;
+  if (doCelular) {
+    if ((req.body?.metodo ?? 'pix') !== 'pix') throw new ErroApi(400, 'Pelo celular o pagamento é só no Pix.', 'SO_PIX');
+    if (!cobrancasPorAparelho(origemDe(req))) {
+      throw new ErroApi(429, 'Muitos Pix gerados em seguida. Espere alguns minutos e tente de novo.', 'LIMITE_COBRANCAS');
+    }
+  }
   const pagamento = await iniciar({
     valor: Number(req.body?.valor),
     sessionId: req.body?.session_id,
     metodo: req.body?.metodo,
     tipoCartao: req.body?.tipo_cartao,
+    doCelular,
   });
   res.status(201).json({ ...pagamento, pagamento_id: pagamento.id });
 });

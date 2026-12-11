@@ -10,7 +10,8 @@ import { iniciarCronLancamentos } from './crons/lancamentos.js';
 import { iniciarBackups } from './crons/backup.js';
 import { iniciarManutencao } from './crons/manutencao.js';
 import { iniciarVigia } from './crons/vigia.js';
-import { urlDoApp } from './rede.js';
+import { portao } from './middleware/acesso.js';
+import { urlDoApp, urlDoCelular } from './rede.js';
 import { capasDir } from './services/biblioteca.js';
 import { cartazesDir } from './services/cartazes.js';
 import { encerrarNoteiro, iniciarNoteiro } from './services/noteiro.js';
@@ -47,16 +48,10 @@ app.use((req, res, next) => {
   });
   next();
 });
-// O cliente escolhe e paga só no jukebox: de fora deste computador entra apenas o aviso do Mercado Pago
-// (que de todo jeito só diz "consulte o pagamento X"). ACESSO_REDE=1 libera a rede de novo.
-// Túnel ou proxy (cloudflared, Nginx) conectam pelo 127.0.0.1, mas trazem o cabeçalho de encaminhamento: não contam como local.
-const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
-const ENCAMINHADO = ['x-forwarded-for', 'forwarded', 'cf-connecting-ip', 'x-real-ip'];
-const ehLocal = (req) => LOCAL.has(req.socket.remoteAddress) && !ENCAMINHADO.some((h) => req.headers[h]);
-app.use((req, res, next) => {
-  if (config.acessoRede || ehLocal(req) || req.path === '/api/pagamento/webhook' || req.path === '/healthz') return next();
-  res.status(403).type('text/plain; charset=utf-8').send('Este jukebox atende só na tela dele.');
-});
+// De fábrica o cliente escolhe e paga só no jukebox: de fora deste computador entra apenas o aviso do Mercado Pago
+// (que de todo jeito só diz "consulte o pagamento X"). CELULAR=1 abre as rotas do cliente para o aparelho dele;
+// ACESSO_REDE=1 libera a rede inteira. As regras estão em middleware/acesso.js.
+app.use(portao(config));
 // Verificação de saúde para hospedagens (Render, Railway, Docker, uptime monitors).
 app.get('/healthz', (req, res) => {
   db.prepare('SELECT 1').get();
@@ -136,6 +131,7 @@ export const servidor = app.listen(config.porta, config.host, (erro) => {
   console.log(`\n🎵 ${config.nomeLocal} no ar`);
   console.log(`   Jukebox:             http://localhost:${config.porta}/`);
   console.log(`   Telão (2º monitor):  http://localhost:${config.porta}/telao`);
+  if (config.celular) console.log(`   Celular do cliente:  ${urlDoCelular()}`);
   console.log(`   Admin:               http://localhost:${config.porta}/admin`);
   console.log(`   Pagamento: ${config.pagamento.provedor}${config.pagamento.provedor === 'mock' ? ' (MODO DE TESTE, créditos grátis)' : ''} | Player: ${backendPlayer}\n`);
 });

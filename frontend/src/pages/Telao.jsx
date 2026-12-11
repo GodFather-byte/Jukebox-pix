@@ -10,11 +10,14 @@ function relogio(agora) {
   return new Date(agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-// Telão para um segundo monitor (salão): o que está tocando, a fila, os recados pagos e os cartazes.
-// Só mostra: escolher e pagar é na tela do jukebox.
+// Telão para a TV do salão (ou um segundo monitor): o que está tocando, a fila, os recados pagos e os cartazes.
+// Só mostra. Com o pedido pelo celular ligado, traz o QR que abre o app do cliente; sem ele, manda à tela do jukebox.
 export default function Telao() {
   useManterAceso();
-  const info = useApi('/info');
+  // O endereço do QR muda se o roteador der outro IP ao computador: confere de tempos em tempos.
+  const conferirInfo = useAgora(5 * 60_000);
+  const info = useApi('/info', [conferirInfo]);
+  const celular = info.dados?.celular?.ativo ? info.dados.celular : null;
   const agora = useAgora(1000);
   const [fila, setFila] = useState({ agora_tocando: null, fila: [], total_aguardando: 0 });
   const [top, setTop] = useState([]);
@@ -133,8 +136,25 @@ export default function Telao() {
 
       <aside className="tela-qr">
         <h1>🎵 {info.dados?.nome ?? 'Jukebox'}</h1>
-        <p className="tela-passos">Escolha sua música<br />na <b>tela do jukebox</b></p>
-        <p className="tela-ou">Pix · Débito · Crédito · Dinheiro</p>
+        {celular ? (
+          <>
+            <p className="tela-chamada">Escolha a música <b>pelo celular</b></p>
+            <img className="tela-qr-app" src={celular.qr} alt={`QR code para abrir ${celular.url}`} />
+            <p className="tela-passos"><b>1.</b> Aponte a câmera<br /><b>2.</b> Escolha a música<br /><b>3.</b> Pague no Pix</p>
+            <code>{celular.url.replace(/^https?:\/\//, '')}</code>
+            {celular.wifi && (
+              <div className="tela-wifi">
+                <img src={celular.wifi.qr} alt={`QR code do WiFi ${celular.wifi.nome}`} />
+                <small>Não abriu? Conecte antes no WiFi <b>{celular.wifi.nome}</b></small>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="tela-passos">Escolha sua música<br />na <b>tela do jukebox</b></p>
+            <p className="tela-ou">Pix · Débito · Crédito · Dinheiro</p>
+          </>
+        )}
       </aside>
 
       <section className="tela-principal">
@@ -164,7 +184,7 @@ export default function Telao() {
               </div>
             </div>
           ) : (
-            <p className="tela-vazio">Escolha a próxima música na tela do jukebox 🎶</p>
+            <p className="tela-vazio">{celular ? 'Aponte a câmera para o QR e escolha a próxima música 🎶' : 'Escolha a próxima música na tela do jukebox 🎶'}</p>
           )}
           <Progresso item={atual} mostrarTempo />
           {seguinte && (

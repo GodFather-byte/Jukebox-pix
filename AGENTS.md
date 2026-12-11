@@ -33,9 +33,13 @@ SQLite para o Electron; para voltar ao Node, `npm ci`.
 
 - Código, comentários, mensagens e textos da tela em **português**.
 - 1 crédito = R$ 1,00 = 1 música. Valores em reais inteiros.
-- O cliente só usa a **tela da máquina** (`frontend/src/maquina/`): botões físicos chegam como
-  teclas (`teclas.js`) e tudo também funciona por toque. Não há mais tela de celular.
-- O servidor só atende o próprio computador (`backend/server.js`); não abra rotas para a rede.
+- De fábrica o cliente só usa a **tela da máquina** (`frontend/src/maquina/`): botões físicos chegam como
+  teclas (`teclas.js`) e tudo também funciona por toque.
+- O **pedido pelo celular** (`frontend/src/celular/`, rota `/celular`, QR no telão) é opcional (`CELULAR=1`) e só
+  aceita Pix. Cada aparelho tem a sua sessão; o id dela é a senha do saldo e nunca vai na resposta de outro cliente.
+- Rede: de fora deste computador só passa o que está na lista de `backend/middleware/acesso.js`. Rota nova nasce
+  local; só entra na lista se o app do celular precisar dela, com teste em `tests/celular.test.js`. Sessão da
+  máquina (`/api/quiosque`), menu do operador, cartazes e painel nunca entram.
 - Pagamento: Pix e cartão (Mercado Pago, `backend/services/gateways/`) e notas (noteiro,
   `backend/services/noteiro.js`). Nunca credite sem confirmação do provedor ou da placa.
 - Toda regra nova entra com teste em `tests/`.

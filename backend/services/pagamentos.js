@@ -8,6 +8,8 @@ import { gatewayPorNome, obterGateway, obterGatewayCartao } from './gateways/ind
 import { creditar, criarSessao, obterSessao } from './sessoes.js';
 
 const MAX_PENDENTES_POR_SESSAO = 3;
+// Pix de celular esperando pagamento ao mesmo tempo. Cada um é consultado no provedor a cada 5 s até pagar ou vencer.
+const MAX_PIX_DE_CELULAR_PENDENTES = 40;
 const TOLERANCIA_EXPIRACAO_MS = 2 * 60_000; // Pix pago no último segundo ainda pode confirmar
 const DESISTENCIA_MAQUININHA_MS = 30 * 60_000; // maquininha sem resposta ao cancelar: desiste de esperar
 export const METODOS = ['pix', 'cartao', 'nota'];
@@ -27,8 +29,11 @@ const paraCliente = (p) => ({
 });
 
 // Pix (QR na tela) ou cartão (maquininha). Notas entram direto por registrarNota.
-export async function iniciar({ valor, sessionId, metodo = 'pix', tipoCartao = 'credito' }) {
+// `doCelular`: o pedido veio do aparelho de um cliente (fora da máquina): só Pix, e na sessão que o aparelho já tem.
+export async function iniciar({ valor, sessionId, metodo = 'pix', tipoCartao = 'credito', doCelular = false }) {
   if (!['pix', 'cartao'].includes(metodo)) throw new ErroApi(400, 'Forma de pagamento inválida.');
+  if (doCelular && metodo !== 'pix') throw new ErroApi(400, 'Pelo celular o pagamento é só no Pix.', 'SO_PIX');
+  if (doCelular && !sessionId) throw new ErroApi(400, 'Abra o jukebox de novo pelo QR code.', 'SEM_SESSAO');
   if (!['credito', 'debito'].includes(tipoCartao)) throw new ErroApi(400, 'Escolha débito ou crédito.');
   if (!configuracoes.lerRegras().vendas_abertas) {
     throw new ErroApi(403, 'As vendas de créditos estão encerradas por enquanto.', 'VENDAS_FECHADAS');
@@ -37,23 +42,35 @@ export async function iniciar({ valor, sessionId, metodo = 'pix', tipoCartao = '
     throw new ErroApi(400, `Informe um valor inteiro entre R$ ${config.valorMin} e R$ ${config.valorMax}.`);
   }
 
-  // Limite da máquina por tempo (ex.: R$ 100 a cada 30 min): quem bebeu demais não fica pagando sem parar.
-  // Conta só o que foi pago de fato (QR abandonado não trava ninguém), por Pix ou cartão.
+  let sessao = sessionId ? obterSessao(sessionId) : null;
+  if (sessionId && !sessao) throw new ErroApi(404, 'Sessão não encontrada');
+  sessao ??= criarSessao();
+
+  // Limite por tempo (ex.: R$ 100 a cada 30 min): quem bebeu demais não fica pagando sem parar.
+  // Conta só o que foi pago de fato (QR abandonado não trava ninguém), por Pix ou cartão, no saldo de quem paga:
+  // a máquina tem um saldo só, então para ela é o limite da máquina; cada celular tem o limite dele.
   const limite30 = configuracoes.lerRegras().limite_30min;
   if (limite30 > 0) {
     const desde = new Date(Date.now() - 30 * 60_000).toISOString();
     const { total } = db.prepare(`
       SELECT COALESCE(SUM(valor), 0) AS total FROM pagamentos
-       WHERE metodo IN ('pix', 'cartao') AND status = 'confirmado' AND confirmado_em >= ?
-    `).get(desde);
+       WHERE session_id = ? AND metodo IN ('pix', 'cartao') AND status = 'confirmado' AND confirmado_em >= ?
+    `).get(sessao.id, desde);
     if (total + valor > limite30) {
-      throw new ErroApi(429, `Limite de R$ ${limite30} a cada 30 minutos nesta máquina. Tente de novo mais tarde ou use dinheiro.`, 'LIMITE_PERIODO');
+      throw new ErroApi(429, doCelular
+        ? `Limite de R$ ${limite30} a cada 30 minutos por aparelho. Tente de novo mais tarde.`
+        : `Limite de R$ ${limite30} a cada 30 minutos nesta máquina. Tente de novo mais tarde ou use dinheiro.`, 'LIMITE_PERIODO');
     }
   }
 
-  let sessao = sessionId ? obterSessao(sessionId) : null;
-  if (sessionId && !sessao) throw new ErroApi(404, 'Sessão não encontrada');
-  sessao ??= criarSessao();
+  if (doCelular) {
+    const { esperando } = db.prepare(
+      "SELECT COUNT(*) AS esperando FROM pagamentos WHERE metodo = 'pix' AND status = 'pendente' AND expira_em > ?",
+    ).get(agora());
+    if (esperando >= MAX_PIX_DE_CELULAR_PENDENTES) {
+      throw new ErroApi(429, 'Muita gente pagando ao mesmo tempo. Tente de novo em um minuto.', 'PIX_CHEIO');
+    }
+  }
 
   const { pendentes } = db.prepare(
     "SELECT COUNT(*) AS pendentes FROM pagamentos WHERE session_id = ? AND status = 'pendente' AND expira_em > ?",

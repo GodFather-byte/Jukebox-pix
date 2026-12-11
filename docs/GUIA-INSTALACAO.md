@@ -150,7 +150,11 @@ Ela abre sozinha no primeiro uso. Depois, para mudar algo: aperte **Alt** (o men
 | **Pasta de músicas de outra jukebox** | `/mnt/jukelinux/home/jkb/musicas` (o caminho da [seção 4](#4-deixar-o-hd-da-jukelinux-como-disco-de-músicas)). Em máquina nova, sem HD antigo, deixe em branco. |
 | **Abrir o jukebox sozinho quando o computador ligar** | ☑ Deixe marcado. |
 
-### 3. Pix e cartão (só no modo Atender clientes)
+### 3. Pedido pelo celular (TV e QR code)
+Deixe **desmarcado** na máquina de bar: o cliente escolhe e paga só na tela dela. Só marque na casa que tem TV no
+salão e quer que o cliente peça pelo celular; aí siga o [guia do pedido pelo celular](PEDIDO-PELO-CELULAR.md).
+
+### 4. Pix e cartão (só no modo Atender clientes)
 | Campo | O que pôr |
 |---|---|
 | **Access Token de produção** | O token do Mercado Pago (começa com `APP_USR-`). Clique em **Testar**: a tela consulta o Mercado Pago e diz se o token está certo. Veja a [seção 7](#7-mercado-pago-chave-pix-e-access-token). |
