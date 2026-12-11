@@ -194,6 +194,61 @@ test('o pedido do celular entra na fila com apelido, e o da máquina como "Pedid
   assert.equal([vistaPelaBia.agora_tocando, ...vistaPelaBia.fila].filter((i) => i?.minha).length, 0);
 });
 
+test('a música escolhida vai junto com o Pix: confirmou, entrou na fila sem o celular pedir de novo', { timeout: 60_000 }, async (t) => {
+  const { maquina, celular, outroCelular } = await servidor(t, { CELULAR: '1', VALOR_MIN: '1', FILA_MAX: '2' }, { acervo: true });
+  const [m1, m2, m3] = (await celular('/musicas/top-tocadas?limite=3')).dados.top;
+  const ana = (await celular('/sessoes', {})).dados.id;
+  const dasPessoas = async (chamar, sessao) => {
+    const fila = (await chamar(`/fila/${sessao}`)).dados;
+    return [fila.agora_tocando, ...fila.fila].filter(Boolean);
+  };
+
+  // Música que não existe: recusa antes de gerar qualquer cobrança.
+  assert.equal((await celular('/pagamento/iniciar', { valor: 1, session_id: ana, musica_id: 'nao-existe' })).status, 404);
+  assert.equal((await celular('/pagamento/iniciar', { valor: 1, session_id: ana, musica_id: 42 })).status, 404);
+
+  // O Pix leva a música. Enquanto não é pago, nada entra na fila.
+  const pix = (await celular('/pagamento/iniciar', { valor: 5, session_id: ana, musica_id: m1.id })).dados;
+  assert.deepEqual(pix.pedido, { musica_id: m1.id, titulo: m1.titulo, prioridade: false, status: 'esperando', motivo: null });
+  assert.equal((await dasPessoas(celular, ana)).length, 0);
+
+  // Pagou: o servidor pede a música sozinho (o celular está no app do banco) e o troco fica no saldo.
+  await celular(`/pagamento/mock/confirmar/${pix.id}`, {});
+  let fila = await dasPessoas(celular, ana);
+  assert.deepEqual(fila.map((i) => [i.musica.id, i.minha]), [[m1.id, true]]);
+  assert.equal((await celular(`/sessoes/${ana}`)).dados.saldo, 4);
+  assert.equal((await celular(`/pagamento/${pix.id}`)).dados.pedido.status, 'na_fila');
+
+  // Aviso repetido do provedor não credita nem pede de novo.
+  await celular(`/pagamento/mock/confirmar/${pix.id}`, {});
+  assert.equal((await dasPessoas(celular, ana)).length, 1);
+  assert.equal((await celular(`/sessoes/${ana}`)).dados.saldo, 4);
+
+  // Outro celular paga a dele: a fila (de 2, neste teste) enche.
+  const bia = (await outroCelular('/sessoes', {})).dados.id;
+  const pixDaBia = (await outroCelular('/pagamento/iniciar', { valor: 1, session_id: bia, musica_id: m2.id })).dados;
+  await outroCelular(`/pagamento/mock/confirmar/${pixDaBia.id}`, {});
+  assert.equal((await dasPessoas(celular, ana)).length, 2);
+
+  // Fila cheia na hora em que o Pix confirma: a música não entra, o crédito fica e o motivo vai para o cliente.
+  const semVaga = (await celular('/pagamento/iniciar', { valor: 1, session_id: ana, musica_id: m3.id })).dados;
+  await celular(`/pagamento/mock/confirmar/${semVaga.id}`, {});
+  const resultado = (await celular(`/pagamento/${semVaga.id}`)).dados;
+  assert.equal(resultado.status, 'confirmado');
+  assert.equal(resultado.pedido.status, 'falhou');
+  assert.match(resultado.pedido.motivo, /fila está cheia/i);
+  assert.equal((await celular(`/sessoes/${ana}`)).dados.saldo, 5, 'o crédito pago continua no saldo');
+  assert.equal((await dasPessoas(celular, ana)).length, 2);
+
+  // Sem música junto (a máquina, ou quem só quer pôr crédito) nada muda.
+  const maquinaId = (await maquina('/quiosque')).dados.sessao.id;
+  const daMaquina = (await maquina('/pagamento/iniciar', { valor: 10, session_id: maquinaId })).dados;
+  assert.equal(daMaquina.pedido, null);
+  await maquina(`/pagamento/mock/confirmar/${daMaquina.id}`, {});
+  assert.equal((await maquina(`/sessoes/${maquinaId}`)).dados.saldo, 10);
+  assert.equal((await dasPessoas(celular, ana)).length, 2);
+});
+
 test('limites de quem vem de fora: sessões por aparelho, telão só neste computador', { timeout: 60_000 }, async (t) => {
   const { base, maquina, celular, outroCelular } = await servidor(t, { CELULAR: '1' });
   // 30 sessões por aparelho a cada 10 minutos; a 31ª espera. Outro aparelho e a própria máquina não são afetados.

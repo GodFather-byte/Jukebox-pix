@@ -26,6 +26,9 @@ router.post('/iniciar', async (req, res) => {
     metodo: req.body?.metodo,
     tipoCartao: req.body?.tipo_cartao,
     doCelular,
+    // Pedido pelo celular: a música escolhida vai junto e entra na fila quando o Pix confirmar.
+    musicaId: req.body?.musica_id ?? null,
+    prioridade: Boolean(req.body?.prioridade),
   });
   res.status(201).json({ ...pagamento, pagamento_id: pagamento.id });
 });

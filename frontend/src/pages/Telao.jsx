@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Capa from '../components/Capa.jsx';
 import Progresso from '../components/Progresso.jsx';
 import { api, capaUrl, textoEspera } from '../api.js';
 import { useAgora, useApi, useManterAceso } from '../hooks.js';
 
 const SEM_CARTAZES = { ativo: false, intervalo: 90, cartazes: [] };
+const ANUNCIO_SEGUNDOS = 8;
 
 function relogio(agora) {
   return new Date(agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -19,7 +20,9 @@ export default function Telao() {
   const info = useApi('/info', [conferirInfo]);
   const celular = info.dados?.celular?.ativo ? info.dados.celular : null;
   const agora = useAgora(1000);
-  const [fila, setFila] = useState({ agora_tocando: null, fila: [], total_aguardando: 0 });
+  // `inicial`: ainda não veio a primeira resposta do servidor (o que já estava na fila não é pedido novo).
+  const [fila, setFila] = useState({ agora_tocando: null, fila: [], total_aguardando: 0, inicial: true });
+  const [anuncios, setAnuncios] = useState([]); // pedidos que acabaram de entrar, à espera de passar na tela
   const [top, setTop] = useState([]);
   const [aviso, setAviso] = useState('');
   const [recado, setRecado] = useState(null); // { id, texto, ate }
@@ -116,6 +119,26 @@ export default function Telao() {
     return () => { encerrado = true; clearTimeout(relogioCartaz); setCartazAtual(null); };
   }, [cartazes]);
 
+  // Pedido novo: um aviso passa na TV por alguns segundos. É a confirmação de quem acabou de pagar pelo celular,
+  // mesmo quando a música entra lá no fim (a lista mostra só as 6 próximas). O que já toca aparece no cartão grande.
+  const conhecidos = useRef(null);
+  useEffect(() => {
+    if (fila.inicial) return;
+    const ids = new Set([fila.agora_tocando, ...fila.fila].filter(Boolean).map((item) => item.id));
+    const antes = conhecidos.current;
+    conhecidos.current = ids;
+    if (!antes) return;
+    const novos = fila.fila.filter((item) => !antes.has(item.id) && !item.automatica && !item.casa);
+    if (novos.length) setAnuncios((lista) => [...lista, ...novos].slice(-5));
+  }, [fila]);
+  const anuncio = celular ? anuncios[0] ?? null : null;
+  const idDoAnuncio = anuncios[0]?.id;
+  useEffect(() => {
+    if (!idDoAnuncio) return undefined;
+    const id = setTimeout(() => setAnuncios((lista) => lista.filter((item) => item.id !== idDoAnuncio)), ANUNCIO_SEGUNDOS * 1000);
+    return () => clearTimeout(id);
+  }, [idDoAnuncio]);
+
   const atual = fila.agora_tocando;
   const seguinte = fila.fila[0];
   const capa = atual?.musica.capa ? encodeURI(capaUrl(atual.musica.capa)) : null;
@@ -166,6 +189,13 @@ export default function Telao() {
         </div>
         {!conectado && <div className="tela-offline" role="alert">Sem conexão com a jukebox. Tentando de novo…</div>}
         {aviso && <div className="tela-aviso" role="status">📣 {aviso}</div>}
+        {anuncio && (
+          <div className="tela-novo" role="status" key={anuncio.id}>
+            <span className="selo selo-rosa">🎶 PEDIDO NOVO</span>
+            <strong>{anuncio.musica.titulo}</strong>
+            <span>{anuncio.musica.artista} · {anuncio.quem} · toca {textoEspera(anuncio.espera_segundos) || 'em breve'}</span>
+          </div>
+        )}
 
         <div className="tela-agora">
           <div className="tela-agora-topo">

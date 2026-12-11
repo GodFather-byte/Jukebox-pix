@@ -14,8 +14,14 @@ Duas frentes do dono:
   fica disponível para as rotas; `origemDe(req)` dá o endereço para os limites por aparelho.
 - **App do celular** em `frontend/src/celular/` (rota `/celular`), recuperado do histórico (commit `cf7fc3c`, antes de
   a máquina virar a única tela) e adaptado: sessão por aparelho guardada no `localStorage` (`jukebox_sessao`),
-  botão **+ PEDIR**, e sem saldo vai direto ao Pix copia e cola com o valor da música; a música escolhida fica em
-  `pendente.js` e entra na fila sozinha quando o saldo chega (`PedidoPendente` em `Celular.jsx`).
+  botão **+ PEDIR**, e sem saldo vai direto ao Pix copia e cola com o valor da música.
+- **A música vai junto com o Pix** (`musica_id` em `POST /api/pagamento/iniciar`, colunas `musica_id`,
+  `musica_prioridade`, `pedido_status`, `pedido_motivo` em `pagamentos`): ao confirmar, `confirmar` em
+  `services/pagamentos.js` credita e depois chama `pedirMusicaDoPagamento`, que põe a música na fila sem depender do
+  celular (com o app do banco aberto o navegador fica parado). Se não puder entrar, o crédito fica e o motivo vai
+  em `pagamento.pedido`. Nada disso pode desfazer a confirmação. O `pendente.js` do aparelho guarda a escolha só entre
+  o "+ PEDIR" e o "PAGAR" (ou quando o saldo chega por outro caminho, e aí é `PedidoPendente` em `Celular.jsx`).
+- **Aviso de pedido novo no telão** (`anuncios` em `pages/Telao.jsx`): 8 s por pedido, só com o celular ligado.
 - **Só Pix pelo celular**: `routes/pagamento.js` recusa cartão de fora (`SO_PIX`) e exige a sessão do aparelho.
   Limite de 30 min passou a ser por sessão (para a máquina dá no mesmo: ela tem uma sessão só).
 - **Limites**: 30 sessões e 20 Pix por aparelho a cada 10 min, 40 Pix de celular pendentes, 400 conexões SSE
@@ -41,10 +47,11 @@ Duas frentes do dono:
 - **Não juntar esta branch na `main` sem o dono ver.**
 
 ## Verificado
-- `npm test`: 59 testes (os 44 de antes + `tests/celular.test.js` + 2 novos em `tests/desktop.test.js`).
+- `npm test`: 60 testes (os 44 de antes + `tests/celular.test.js` + 2 novos em `tests/desktop.test.js`).
 - Navegador de verdade (Chrome, tela de celular) contra o servidor em modo teste, chegando pelo IP da rede sem HTTPS:
   QR → busca → + PEDIR → Pix → copiar código → pagamento simulado → música na fila; fila atualiza sozinha; de fora
-  `/api/quiosque`, `/api/admin/*` e `/cartazes` dão 403. Telão conferido em 1280x720 a 3840x2160.
+  `/api/quiosque`, `/api/admin/*` e `/cartazes` dão 403. Também com a página do celular fechada na hora do
+  pagamento: a música entra, a TV avisa e ao voltar a página não pede de novo. Telão conferido em 1280x720 a 3840x2160.
 - **Não testado**: celular de cliente no WiFi de uma casa, Pix real vindo do celular, som nas caixas, túnel da
   Cloudflare, instalador do Windows e o telão abrindo sozinho na TV de segundo monitor. O `desktop/smoke.mjs` do CI
   sobe o aplicativo com `CELULAR=1` e `TELA_INICIAL=telao`, mas num monitor só.

@@ -43,6 +43,21 @@ export default function Avisos() {
     return () => window.removeEventListener('jukebox:recado', aoRecado);
   }, [mostrar]);
 
+  // Pix confirmado com a música junto: o servidor já a pôs na fila (ou não pôde, e o crédito ficou no saldo).
+  useEffect(() => {
+    const aoPagamento = (e) => {
+      const { status, pedido } = e.detail ?? {};
+      if (status !== 'confirmado' || !pedido) return;
+      if (pedido.status === 'na_fila') {
+        mostrar(`🎶 “${pedido.titulo}” entrou na fila!`, { tipo: 'ok' });
+        vibrar(200);
+      }
+      if (pedido.status === 'falhou') mostrar(`Não deu para pedir “${pedido.titulo}”: ${pedido.motivo} Seus créditos continuam aqui.`, { tipo: 'erro' });
+    };
+    window.addEventListener('jukebox:pagamento', aoPagamento);
+    return () => window.removeEventListener('jukebox:pagamento', aoPagamento);
+  }, [mostrar]);
+
   // Música da internet: terminou de baixar e entrou na fila, ou falhou (o crédito volta sozinho).
   useEffect(() => {
     const aoYoutube = (e) => {

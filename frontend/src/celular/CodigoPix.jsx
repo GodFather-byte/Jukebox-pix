@@ -26,7 +26,8 @@ async function copiarTexto(texto) {
 
 // O Pix no celular do cliente: ele não aponta a câmera para a própria tela, então o caminho é o copia e cola.
 // O QR fica guardado para quem vai pagar com o celular de outra pessoa.
-export default function CodigoPix({ codigo, imagem }) {
+// `comMusica`: o Pix leva uma música junto; ela entra na fila pelo servidor, sem o cliente precisar voltar aqui.
+export default function CodigoPix({ codigo, imagem, comMusica = false }) {
   const [situacao, setSituacao] = useState('ocioso'); // ocioso | copiado | falhou
 
   async function copiar() {
@@ -40,7 +41,7 @@ export default function CodigoPix({ codigo, imagem }) {
       <ol className="pix-passos">
         <li>Toque em <b>Copiar código Pix</b>.</li>
         <li>Abra o app do seu banco e escolha <b>Pix copia e cola</b>.</li>
-        <li>Pague e volte aqui: os créditos entram sozinhos.</li>
+        <li>{comMusica ? 'Pague e olhe a TV: a música entra na fila sozinha.' : 'Pague e volte aqui: os créditos entram sozinhos.'}</li>
       </ol>
       <button type="button" className={`btn btn-grande ${situacao === 'copiado' ? 'btn-ok' : ''}`} onClick={copiar}>
         {situacao === 'copiado' ? '✔ CÓDIGO COPIADO' : 'COPIAR CÓDIGO PIX'}

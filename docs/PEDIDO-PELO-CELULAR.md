@@ -10,8 +10,13 @@ Vem **desligado de fábrica**. Quem não ligar continua com o jukebox atendendo 
 
 1. Aponta a câmera do celular para o QR code da TV (não instala nada: abre no navegador).
 2. Procura a música (busca, ritmos, mais tocadas) e toca em **+ PEDIR**.
-3. Sem saldo, o Pix já abre com o valor da música: **Copiar código**, paga no aplicativo do banco e volta.
-4. Assim que o Pix cai, a música entra na fila sozinha. Com saldo sobrando, o próximo pedido entra direto.
+3. Sem saldo, o Pix já abre com o valor da música: **Copiar código** e paga no aplicativo do banco.
+4. Assim que o Pix cai, a música entra na fila sozinha e a TV mostra um aviso de **pedido novo**. O cliente não
+   precisa voltar ao navegador: a música vai junto com o Pix e quem a põe na fila é o computador da casa.
+5. Com saldo sobrando, o próximo pedido entra direto, sem Pix.
+
+Se na hora em que o Pix cai a música não puder entrar (fila cheia, música repetida há pouco, regra da casa), o
+crédito fica no saldo do aparelho e a página explica o motivo quando o cliente voltar a ela.
 
 Cada celular tem o **seu saldo**, guardado no próprio aparelho: fecha o navegador, volta outro dia, o crédito está lá.
 Na fila e na TV o cliente aparece com um apelido ("Convidado 4F2A"); ninguém vê nome nem telefone.

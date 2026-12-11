@@ -22,7 +22,8 @@ function contagem(ms) {
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 // Colocar créditos pelo celular: escolhe o valor, copia o código do Pix e paga no app do banco.
-// Quem chegou aqui por uma música sem crédito vê o nome dela, e ela entra na fila sozinha quando o Pix confirma.
+// Quem chegou aqui por uma música sem crédito vê o nome dela. Ela vai junto com o Pix e é o servidor que a põe na
+// fila quando o pagamento confirma: com o app do banco aberto, esta página fica parada e não pediria nada.
 export default function Pagar() {
   const { sessao, saldo, atualizarSessao, config } = useSessao();
   const mostrarToast = useToast();
@@ -34,7 +35,7 @@ export default function Pagar() {
   const [pagamento, setPagamento] = useState(null);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState('');
-  // A música que trouxe o cliente até aqui (lida uma vez: o pedido some do aparelho quando ela entra na fila).
+  // A música que trouxe o cliente até aqui (lida uma vez: sai do aparelho quando o Pix é gerado com ela junto).
   const [pedido] = useState(pedidoPendente);
 
   const pendente = pagamento?.status === 'pendente';
@@ -54,12 +55,24 @@ export default function Pagar() {
     const id = lembrado();
     if (!id) return;
     api(`/pagamento/${id}`)
-      .then((p) => {
-        if (p.status === 'pendente' && !p.expirado) setPagamento(p);
-        else if (p.status === 'confirmado') { setPagamento(p); guardar(null); }
-        else guardar(null);
+      .then(async (p) => {
+        if (p.status === 'confirmado') { setPagamento(p); guardar(null); return; }
+        if (p.status !== 'pendente' || p.expirado) { guardar(null); return; }
+        // O cliente escolheu outra música depois de gerar aquele Pix: ele sai, e a tela oferece o da música nova.
+        if (pedido && p.pedido?.musica_id !== pedido.id) {
+          try {
+            const cancelado = await api(`/pagamento/${id}/cancelar`, { metodo: 'POST' });
+            if (cancelado.status === 'confirmado') setPagamento(cancelado); // tinha acabado de ser pago
+            guardar(null);
+          } catch {
+            setPagamento(p); // não deu para cancelar agora: mostra o Pix que existe
+          }
+          return;
+        }
+        setPagamento(p);
       })
       .catch(() => guardar(null));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -99,8 +112,13 @@ export default function Pagar() {
     setErro('');
     setGerando(true);
     try {
-      const novo = await api('/pagamento/iniciar', { metodo: 'POST', corpo: { valor: valorFinal, session_id: sessao.id } });
+      const novo = await api('/pagamento/iniciar', {
+        metodo: 'POST',
+        corpo: { valor: valorFinal, session_id: sessao.id, ...(pedido && { musica_id: pedido.id, prioridade: pedido.prioridade }) },
+      });
       guardar(novo.id);
+      // A música foi junto com o Pix: quem a pede agora é o servidor. Sai do aparelho para não ser pedida duas vezes.
+      if (novo.pedido) esquecerPedido();
       setPagamento(novo);
     } catch (e) {
       setErro(e.message);
@@ -138,10 +156,12 @@ export default function Pagar() {
         <h1>Pagamento confirmado!</h1>
         <p><b className="mono">+{pagamento.creditos}</b> {pagamento.creditos === 1 ? 'crédito' : 'créditos'}</p>
         {pagamento.bonus > 0 && <p className="bonus-destaque">🎁 + <b className="mono">{pagamento.bonus}</b> de bônus!</p>}
-        {pedido
-          ? <p>A música <b>{pedido.titulo}</b> já foi para a fila.</p>
-          : <p>Saldo atual: <b className="mono">{saldo}</b></p>}
-        <button className="btn btn-grande" onClick={() => navigate(rota('/'))}>{pedido ? 'ESCOLHER MAIS MÚSICAS' : 'ESCOLHER MÚSICAS'}</button>
+        {pagamento.pedido?.status === 'na_fila' && <p>A música <b>{pagamento.pedido.titulo}</b> já foi para a fila.</p>}
+        {pagamento.pedido?.status === 'falhou' && (
+          <p className="aviso aviso-erro">Não deu para pedir <b>{pagamento.pedido.titulo}</b>: {pagamento.pedido.motivo} Seus créditos continuam aqui.</p>
+        )}
+        {pagamento.pedido?.status !== 'na_fila' && <p>Saldo atual: <b className="mono">{saldo}</b></p>}
+        <button className="btn btn-grande" onClick={() => navigate(rota('/'))}>{pagamento.pedido?.status === 'na_fila' ? 'ESCOLHER MAIS MÚSICAS' : 'ESCOLHER MÚSICAS'}</button>
         <button className="btn btn-fantasma" onClick={() => navigate(rota('/fila'))}>Ver a fila</button>
         <button className="btn btn-fantasma" onClick={novoPix}>Colocar mais créditos</button>
       </section>
@@ -154,9 +174,9 @@ export default function Pagar() {
       return (
         <section className="card pagamento-qr">
           <h1>Pague {formatarReais(pagamento.valor)} no Pix</h1>
-          {pedido && <p className="subtitulo">Para tocar <b>{pedido.titulo}</b>. Ela entra na fila assim que o Pix confirmar.</p>}
+          {pagamento.pedido && <p className="subtitulo">Para tocar <b>{pagamento.pedido.titulo}</b>. Ela entra na fila assim que o Pix confirmar.</p>}
           {pagamento.bonus > 0 && <p className="bonus-destaque">🎁 Você ganha + <b className="mono">{pagamento.bonus}</b> {pagamento.bonus === 1 ? 'crédito' : 'créditos'} de bônus</p>}
-          <CodigoPix codigo={pagamento.qr_code} imagem={pagamento.qr_imagem} />
+          <CodigoPix codigo={pagamento.qr_code} imagem={pagamento.qr_imagem} comMusica={Boolean(pagamento.pedido)} />
           <p className="aguardando"><span className="carregando carregando-pequeno" /> Aguardando o pagamento… vale por <b className="mono">{contagem(restante)}</b></p>
           {modoTeste && (
             <button className="btn btn-fantasma" onClick={() => api(`/pagamento/mock/confirmar/${pagamento.id}`, { metodo: 'POST' }).then(() => atualizar(pagamento.id))}>
