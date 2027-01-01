@@ -9,6 +9,7 @@ import { acordar } from './player.js';
 import { usaTunel } from './services/acesso.js';
 import { capasDir } from './services/biblioteca.js';
 import * as cartazes from './services/cartazes.js';
+import * as busca from './services/busca.js';
 import * as catalogo from './services/catalogo.js';
 import { lerRegras } from './services/configuracoes.js';
 import * as fila from './services/fila.js';
@@ -57,7 +58,7 @@ const REACOES = ['🔥', '❤️', '👏', '😂', '🍻', '🎉'];
 export const rotasDoCliente = Router();
 const r = rotasDoCliente;
 
-r.use(limitar('ip', 1500, MINUTO));
+r.use(limitar('ip', 3000, MINUTO));
 r.use(express.json({ limit: '10kb' }));
 
 r.post('/sessao', limitar('sessao', 200, 10 * MINUTO), (req, res) => {
@@ -72,7 +73,7 @@ r.use((req, res, next) => {
   req.sessao = linha;
   next();
 });
-r.use(limitar('geral', 150, MINUTO, true));
+r.use(limitar('geral', 400, MINUTO, true));
 
 const mudouSaldo = (id) => emitirSessao(id, 'sessao', obterSessao(id));
 
@@ -109,18 +110,23 @@ r.get('/inicio', (req, res) => {
     lancamentos: catalogo.lancamentos().slice(0, 12), recentes: catalogo.pedidosRecentes(req.sessao.id),
   });
 });
-r.get('/buscar', limitar('busca', 90, MINUTO, true), (req, res) => {
-  res.json({ resultados: catalogo.buscar(String(req.query.q ?? '').slice(0, 80)) });
+// Pesquisa enquanto digita: músicas, artistas, CDs e ritmos numa resposta só.
+r.get('/buscar', limitar('busca', 300, MINUTO, true), (req, res) => {
+  res.json(busca.aoDigitar(String(req.query.q ?? '').slice(0, 80)));
+});
+// Músicas curtidas: a lista de ids mora no celular do cliente.
+r.get('/curtidas', (req, res) => {
+  res.json({ musicas: catalogo.porIds(String(req.query.ids ?? '').slice(0, 3000).split(',')) });
 });
 r.get('/generos/:id', (req, res) => {
   const genero = catalogo.obterCategoria(req.params.id);
   if (!genero) throw new ErroApi(404, 'Ritmo não encontrado');
-  res.json({ genero, artistas: catalogo.artistasDaCategoria(genero.id) });
+  res.json({ genero, artistas: catalogo.artistasDaCategoria(genero.id), musicas: catalogo.topDaCategoria(genero.id, 30) });
 });
 r.get('/artistas/:id', (req, res) => {
   const artista = catalogo.obterArtista(req.params.id);
   if (!artista) throw new ErroApi(404, 'Artista não encontrado');
-  res.json({ artista, musicas: catalogo.musicasDoArtista(artista.id) });
+  res.json({ artista, musicas: catalogo.musicasDoArtista(artista.id), cds: catalogo.cdsDoArtista(artista.id) });
 });
 r.get('/cds/:id', (req, res) => {
   const cd = catalogo.obterCd(req.params.id);
@@ -138,7 +144,10 @@ const meuPagamento = (req) => {
 r.post('/pix', limitar('pix', 60, 10 * MINUTO), limitar('pix', 10, 10 * MINUTO, true), async (req, res) => {
   const { total } = db.prepare("SELECT COUNT(*) AS total FROM pagamentos WHERE status = 'pendente'").get();
   if (total >= MAX_PIX_ABERTOS) throw new ErroApi(429, 'Muita gente pagando agora. Tente de novo em um minuto.');
-  res.status(201).json(paraCelular(await pagamentos.iniciar({ valor: Number(req.body?.valor), sessionId: req.sessao.id, metodo: 'pix' })));
+  const pedido = req.body?.musica_id ? {
+    musicaId: String(req.body.musica_id), prioridade: req.body.prioridade === true, dedicadaA: recados.nomeParaTv(req.body.dedicada_a, 24, 'Dedicatória'),
+  } : null;
+  res.status(201).json(paraCelular(await pagamentos.iniciar({ valor: Number(req.body?.valor), sessionId: req.sessao.id, metodo: 'pix', pedido })));
 });
 r.get('/pix/:id', (req, res) => { res.json(paraCelular(meuPagamento(req))); });
 r.post('/pix/:id/cancelar', async (req, res) => {

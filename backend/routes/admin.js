@@ -682,8 +682,8 @@ router.get('/relatorio.csv', (req, res) => {
 
 // `creditos` do histórico é só a parte paga (base da divisão com a boate); `cortesia` é a gratuita.
 // Recado que foi ao ar entra no faturamento como a música tocada.
-function resumoDesde(desdeIso) {
-  const r = relatorio.resumoPeriodo(desdeIso, new Date(Date.now() + 60_000).toISOString());
+function resumoDesde(desdeIso, ateIso = new Date(Date.now() + 60_000).toISOString()) {
+  const r = relatorio.resumoPeriodo(desdeIso, ateIso);
   return { tocadas: r.tocadas, bruto: r.bruto, usuario: r.usuario, boate: r.boate, arrecadado: r.arrecadado, por_metodo: r.por_metodo, cortesia: r.cortesia, recados: r.recados };
 }
 
@@ -692,6 +692,8 @@ const diaLocal = (data) => data.toLocaleDateString('sv-SE');
 router.get('/stats', (req, res) => {
   const hoje = new Date();
   hoje.setHours(0, 0, 0, 0);
+  const ontem = new Date(hoje);
+  ontem.setDate(ontem.getDate() - 1);
   const semana = new Date(hoje);
   semana.setDate(semana.getDate() - 6);
   const mes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
@@ -718,6 +720,8 @@ router.get('/stats', (req, res) => {
 
   res.json({
     divisao_usuario: config.divisaoUsuario,
+    hoje_pagamentos: db.prepare("SELECT COUNT(*) AS n FROM pagamentos WHERE status = 'confirmado' AND confirmado_em >= ?").get(hoje.toISOString()).n,
+    ontem: resumoDesde(ontem.toISOString(), hoje.toISOString()),
     periodos: {
       hoje: resumoDesde(hoje.toISOString()),
       semana: resumoDesde(semana.toISOString()),

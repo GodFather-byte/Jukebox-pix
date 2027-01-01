@@ -112,6 +112,70 @@ test('cada cliente paga, pede e tem saldo próprio; ninguém mexe no Pix do outr
   assert.equal((await beto('/estado')).dados.fila[0].minha, false);
 });
 
+test('a música escolhida entra na fila sozinha quando o Pix confirma, uma vez só', { timeout: 40_000 }, async (t) => {
+  const { casa, novoCliente, entrar } = await subir(t);
+  const [ana, beto] = [await novoCliente(), await novoCliente()];
+  const [m1, m2, m3] = (await ana('/inicio')).dados.top;
+  const pix = (corpo) => ({ corpo: { valor: 5, ...corpo } });
+
+  const pagando = (await ana('/pix', pix({ musica_id: m1.id, prioridade: true, dedicada_a: 'Bia' }))).dados;
+  assert.deepEqual([pagando.pedido.status, pagando.pedido.titulo], ['esperando', m1.titulo]);
+  assert.equal((await casa('/api/fila')).dados.agora_tocando, null, 'sem pagar não entra');
+
+  // O cliente não volta à página: quem confirma é o provedor (aqui, o simulador, duas vezes).
+  await ana(`/pix/${pagando.id}/simular`, { metodo: 'POST' });
+  await ana(`/pix/${pagando.id}/simular`, { metodo: 'POST' });
+  await esperar(300);
+  const depois = (await ana('/estado')).dados;
+  assert.deepEqual([depois.agora_tocando.musica.id, depois.agora_tocando.dedicada_a, depois.total_aguardando], [m1.id, 'Bia', 0]);
+  assert.equal(depois.saldo, 2, 'pagou 5, gastou 1 + 2 de furar a fila, uma vez só');
+  assert.equal((await ana(`/pix/${pagando.id}`)).dados.pedido.status, 'na_fila');
+
+  // O que já se sabe que não pode entrar nem gera cobrança.
+  assert.equal((await beto('/pix', pix({ musica_id: m1.id }))).status, 409, 'repetida');
+  assert.equal((await beto('/pix', pix({ musica_id: 'nao-existe' }))).status, 404);
+  assert.ok((await beto('/pix', pix({ musica_id: m2.id, dedicada_a: 'site.com' }))).status >= 400);
+
+  // Dois clientes pagam pela mesma música: o segundo não toca repetido nem perde o dinheiro.
+  const [pa, pb] = [(await ana('/pix', pix({ musica_id: m2.id }))).dados, (await beto('/pix', pix({ musica_id: m2.id }))).dados];
+  await ana(`/pix/${pa.id}/simular`, { metodo: 'POST' });
+  await beto(`/pix/${pb.id}/simular`, { metodo: 'POST' });
+  const falhou = (await beto(`/pix/${pb.id}`)).dados;
+  assert.deepEqual([falhou.status, falhou.pedido.status], ['confirmado', 'falhou']);
+  assert.match(falhou.pedido.motivo, /já está na fila/);
+  assert.equal((await beto('/estado')).dados.saldo, 5, 'o crédito fica guardado');
+  assert.equal((await beto('/pedir', { corpo: { musica_id: m3.id } })).status, 201);
+  const painel = (await casa('/api/admin/stats', { token: await entrar() })).dados;
+  assert.deepEqual([painel.hoje_pagamentos, painel.periodos.hoje.arrecadado, painel.ontem.arrecadado], [3, 15, 0], 'o painel conta cada Pix uma vez');
+});
+
+test('pesquisa enquanto digita: uma letra já acha, e erro de digitação é perdoado', { timeout: 40_000 }, async (t) => {
+  const { casa, novoCliente, entrar } = await subir(t);
+  const ana = await novoCliente();
+  const buscar = async (q) => (await ana(`/buscar?q=${encodeURIComponent(q)}`)).dados;
+  assert.deepEqual((await buscar('  ')).resultados, []);
+  const umaLetra = (await buscar('n')).resultados;
+  assert.ok(umaLetra.length > 0 && umaLetra.every((m) => / n/i.test(` ${m.titulo} ${m.artista}`)));
+
+  const neon = await buscar('mc neo');
+  assert.equal(neon.artistas[0].nome, 'MC Neon');
+  assert.ok(neon.resultados.every((m) => m.artista === 'MC Neon'));
+  assert.equal(neon.corrigido, null);
+  assert.equal((await buscar('SERTAN')).generos[0].nome, 'Sertanejo');
+  assert.ok((await buscar('coracao')).resultados.some((m) => m.titulo.includes('Coração')), 'sem acento');
+
+  const errado = await buscar('madurgada'); // letras trocadas
+  assert.equal(errado.corrigido, 'madrugada');
+  assert.ok(errado.resultados[0].titulo.includes('Madrugada'));
+  assert.deepEqual((await buscar('xyzxyzxyz')).resultados, []);
+
+  // Música escondida no painel some na hora, mesmo com o índice ainda na memória.
+  const alvo = neon.resultados[0];
+  assert.equal((await casa(`/api/admin/musicas/${alvo.id}/oculta`, { metodo: 'PUT', token: await entrar(), corpo: { oculta: true } })).status, 200);
+  assert.equal((await buscar('mc neo')).resultados.some((m) => m.id === alvo.id), false);
+  assert.deepEqual((await ana(`/curtidas?ids=${alvo.id},${neon.resultados[1].id}`)).dados.musicas.map((m) => m.id), [neon.resultados[1].id]);
+});
+
 test('limite de R$/30 min vale por celular, sem travar os outros clientes', { timeout: 40_000 }, async (t) => {
   const { novoCliente } = await subir(t);
   const [ana, beto] = [await novoCliente(), await novoCliente()];

@@ -9,11 +9,14 @@
     ordem da máquina), `fila.js`, `pagamento.js`, `youtube.js` (busca/compra da internet), `admin.js` (painel).
   - `services/`: regras. `pagamentos.js` (Pix, cartão, nota), `gateways/` (mock, mercadopago = Pix,
     point = maquininha), `noteiro.js` (placa serial), `quiosque.js`, `catalogo.js`, `fila.js`,
-    `acesso.js` (túnel cloudflared, endereço e QR), `cartazes.js` (propagandas da TV),
+    `busca.js` (pesquisa do celular, índice na memória), `acesso.js` (túnel cloudflared, endereço e QR), `cartazes.js` (propagandas da TV),
     `sobdemanda.js` + `youtube.js` (download do YouTube com capa, via yt-dlp), `relatorio.js`.
   - `crons/`: lançamentos, backup, manutenção (consulta pagamentos pendentes a cada 5 s), vigia.
 - `frontend/`: React + Vite, duas páginas: `index.html` (`src/main.jsx` → `App.jsx`) e `celular.html` (`src/celular/`).
-  - `celular/`: página do cliente no celular. `Celular.jsx` (telas), `conexao.js` (API e sessão).
+  - `celular/`: página do cliente. `Celular.jsx` (montagem), `Musicas.jsx` (início, busca, páginas), `Pagar.jsx` +
+    `usePix.js` (pedido e Pix), `Agora.jsx` (player e fila), `conexao.js` (API, sessão, histórico do navegador).
+  - `components/Arte.jsx` (capa, com arte própria se faltar) e `Icone.jsx`: usados no celular, na TV e no painel.
+  - `pages/AdminPanel.jsx` + `painel.css`: painel do dono (menu lateral e tocador); abas em `pages/admin/`.
   - `components/Anuncio.jsx`: desenho das propagandas (TV, celular e prévia do painel).
   - `maquina/`: **tela do cliente** (rota `/` e `/tela`). `Maquina.jsx` (carrossel, faixas, botões),
     `Pagamento.jsx` (colocar créditos), `Internet.jsx` (busca no YouTube com teclado na tela),

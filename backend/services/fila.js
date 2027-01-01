@@ -18,8 +18,8 @@ const ITEM_SELECT = `
 
 const contar = (sql, ...parametros) => db.prepare(sql).get(...parametros).total;
 
-// Todas as regras são checadas ANTES de cobrar: pedido recusado não gasta crédito.
-export const adicionar = db.transaction((sessionId, musicaId, { prioridade = false, dedicadaA = null } = {}) => {
+// Todas as regras são checadas ANTES de cobrar: pedido recusado não gasta crédito (nem gera Pix). Devolve o custo.
+export function conferir(sessionId, musicaId, { prioridade = false } = {}) {
   if (!sessionId || !obterSessao(sessionId)) throw new ErroApi(404, 'Sessão não encontrada');
 
   // Música ou CD ocultos pelo dono não podem mais ser pedidos.
@@ -58,7 +58,12 @@ export const adicionar = db.transaction((sessionId, musicaId, { prioridade = fal
     }
     custo += regras.prioridade.extra;
   }
+  return custo;
+}
 
+export const adicionar = db.transaction((sessionId, musicaId, { prioridade = false, dedicadaA = null } = {}) => {
+  const regras = configuracoes.lerRegras();
+  const custo = conferir(sessionId, musicaId, { prioridade });
   const gasto = debitar(sessionId, custo);
   if (!gasto) {
     throw new ErroApi(402, 'Saldo insuficiente. Adicione créditos para continuar.', 'SALDO_INSUFICIENTE');

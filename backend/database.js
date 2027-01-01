@@ -255,6 +255,13 @@ garantirColuna('musicas', 'oculta', 'INTEGER NOT NULL DEFAULT 0');
 garantirColuna('pagamentos', 'bonus', 'INTEGER NOT NULL DEFAULT 0');
 // Como o cliente pagou no jukebox: pix (QR na tela), cartao (maquininha) ou nota (noteiro).
 garantirColuna('pagamentos', 'metodo', "TEXT NOT NULL DEFAULT 'pix'");
+// Música escolhida antes de pagar: entra na fila sozinha quando o Pix confirma.
+// pedido_status: NULL (esperando o pagamento), 'na_fila' ou 'falhou' (com o motivo; o crédito fica no saldo).
+garantirColuna('pagamentos', 'musica_id', 'TEXT');
+garantirColuna('pagamentos', 'musica_prioridade', 'INTEGER NOT NULL DEFAULT 0');
+garantirColuna('pagamentos', 'musica_dedicada_a', 'TEXT');
+garantirColuna('pagamentos', 'pedido_status', 'TEXT');
+garantirColuna('pagamentos', 'pedido_motivo', 'TEXT');
 garantirColuna('historico_reproducao', 'cortesia', 'INTEGER NOT NULL DEFAULT 0');
 // Volume parelho: loudness medido da faixa (LUFS) e pico (dBFS). NULL = ainda não analisada.
 garantirColuna('musicas', 'lufs', 'REAL');

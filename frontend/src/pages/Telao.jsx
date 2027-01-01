@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Anuncio from '../components/Anuncio.jsx';
-import Capa from '../components/Capa.jsx';
+import Arte, { corDe } from '../components/Arte.jsx';
+import Icone from '../components/Icone.jsx';
 import Progresso from '../components/Progresso.jsx';
-import { api, formatarReais, textoEspera } from '../api.js';
+import { api, formatarReais, textoEspera, capaUrl } from '../api.js';
 import { useAgora, useManterAceso } from '../hooks.js';
+import '../components/arte.css';
 import './telao.css';
 
 const SEM_ANUNCIOS = { ativo: false, intervalo: 300, por_vez: 1, cartazes: [] };
@@ -11,7 +13,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Guarda o que vem da API e só troca o estado se mudou de verdade (senão tudo redesenha e os relógios reiniciam).
 function useTelao() {
-  const [dados, setDados] = useState({ fila: { agora_tocando: null, fila: [], total_aguardando: 0 }, tv: null, top: [], aviso: '', anuncios: SEM_ANUNCIOS });
+  const [dados, setDados] = useState({ fila: { agora_tocando: null, fila: [], total_aguardando: 0, carregando: true }, tv: null, top: [], aviso: '', anuncios: SEM_ANUNCIOS });
   const [recado, setRecado] = useState(null);
   const [mostrarJa, setMostrarJa] = useState(null);
   const [reacoes, setReacoes] = useState([]);
@@ -25,7 +27,7 @@ function useTelao() {
       .catch(() => {});
     const fila = por('fila', '/fila');
     const tv = por('tv', '/telao');
-    const top = por('top', '/musicas/top-tocadas?limite=5', (d) => d.top);
+    const top = por('top', '/musicas/top-tocadas?limite=6', (d) => d.top);
     const aviso = por('aviso', '/config', (d) => d.aviso);
     const anuncios = por('anuncios', '/cartazes');
     const recadoAtual = () => api('/recados/atual').then((d) => ativo && setRecado(d.atual)).catch(() => {});
@@ -115,6 +117,20 @@ function Relogio() {
   return <time>{new Date(agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>;
 }
 
+// Capa reduzida a poucos pontos e esticada: parece desfocada e quase não custa. O filtro de blur do navegador em 4K
+// travava a tela num PC simples.
+function Fundo({ musica }) {
+  const tela = useRef(null);
+  useEffect(() => {
+    if (!musica.capa) return undefined;
+    const img = new Image();
+    img.onload = () => tela.current?.getContext('2d').drawImage(img, 0, 0, 8, 5);
+    img.src = capaUrl(musica.capa);
+    return () => { img.onload = null; };
+  }, [musica.capa]);
+  return <><div className="tv-fundo-cor" style={{ '--m': corDe(musica) }} />{musica.capa && <canvas ref={tela} width="8" height="5" />}</>;
+}
+
 function Chamada({ tv }) {
   const { acesso } = tv;
   if (!tv.vendas_abertas) return <div className="tv-qr fechado"><p>Pedidos encerrados por hoje. Obrigado! 🍻</p></div>;
@@ -122,10 +138,10 @@ function Chamada({ tv }) {
   if (!acesso.qr) return <div className="tv-qr fechado"><p>Preparando o QR code…</p></div>;
   return (
     <div className="tv-qr">
-      <h1>PEÇA SUA MÚSICA</h1>
+      <h1>Peça sua música</h1>
       <img src={acesso.qr} alt="QR code para pedir música" />
-      <ol><li>Escaneie</li><li>Escolha</li><li>Pague no Pix</li></ol>
-      <p className="tv-valor">1 música = <b>R$ 1</b><small>Pix a partir de {formatarReais(tv.valor_min).replace(',00', '')}</small></p>
+      <ol><li>Escaneie</li><li>Escolha</li><li>Pix</li></ol>
+      <p className="tv-valor"><b>R$ 1</b> cada música<small>Pix a partir de {formatarReais(tv.valor_min).replace(',00', '')}</small></p>
       <code>{acesso.url.replace(/^https?:\/\//, '')}</code>
     </div>
   );
@@ -134,12 +150,41 @@ function Chamada({ tv }) {
 const quemPediu = (i) => (i.automatica ? 'Playlist da casa' : i.casa ? 'Pedido da casa' : i.quem);
 const dedicatoria = (i) => (i.dedicada_a ? ` ❤️ para ${i.dedicada_a}` : '');
 
+// Aviso de "pedido novo": mostra que funciona e dá vontade de pedir também. Ignora o que já estava na fila ao ligar.
+function usePedidoNovo({ agora_tocando: atual, fila, carregando }) {
+  const vistos = useRef(null);
+  const [novo, setNovo] = useState(null);
+  useEffect(() => {
+    if (carregando) return;
+    const itens = [atual, ...fila].filter(Boolean);
+    const chegou = vistos.current && itens.findLast((i) => !vistos.current.has(i.id) && !i.automatica);
+    if (chegou) setNovo(chegou);
+    vistos.current = new Set(itens.map((i) => i.id));
+  }, [atual, fila, carregando]);
+  useEffect(() => {
+    if (!novo) return undefined;
+    const id = setTimeout(() => setNovo(null), 7000);
+    return () => clearTimeout(id);
+  }, [novo]);
+  return novo;
+}
+
+const Cartao = ({ musica, selo, vip, quem, quando }) => (
+  <li className={vip ? 'vip' : ''}>
+    <div className="tv-capa"><Arte de={musica} /><b>{selo}</b></div>
+    <strong>{musica.titulo}</strong><span>{musica.artista}</span>{quem && <em>{quem}</em>}{quando && <small>{quando}</small>}
+  </li>
+);
+
 export default function Telao() {
   useManterAceso();
   const { fila, tv, top, aviso, anuncios, recado, mostrarJa, reacoes, conectado } = useTelao();
   const propaganda = usePropaganda(anuncios, mostrarJa);
+  const novo = usePedidoNovo(fila);
   const atual = fila.agora_tocando;
   const ranking = tv?.ranking ?? [];
+  const temFila = fila.fila.length > 0;
+  const cabem = ranking.length ? 4 : 5;
 
   useEffect(() => {
     const aoTecla = (e) => {
@@ -164,65 +209,63 @@ export default function Telao() {
 
   return (
     <main className="tv">
-      <aside className="tv-lado">
-        <img className="tv-logo" src="/logo.webp" alt={tv?.nome ?? 'E&A Superações'} />
-        {tv && <Chamada tv={tv} />}
-      </aside>
+      {/* As cores da capa pintam o fundo: a TV muda de cara a cada música. */}
+      <div className="tv-fundo" key={`f${atual?.musica.id ?? ''}`} aria-hidden="true">{atual && <Fundo musica={atual.musica} />}</div>
 
       <section className="tv-centro">
-        <header className="tv-topo"><strong>E&amp;A SUPERAÇÕES <em>MUSIC</em></strong>{tv?.modo_teste && <mark>MODO DE TESTE</mark>}<Relogio /></header>
+        <header className="tv-topo"><strong>E&amp;A Superações <em>Music</em></strong>{tv?.modo_teste && <mark>Modo de teste</mark>}<Relogio /></header>
 
-        <div className="tv-agora" key={atual?.id ?? 'vazio'}>
+        <div className="tv-agora" key={atual?.id ?? 'vazio'} style={atual && { '--m': corDe(atual.musica) }}>
           {atual ? (
             <>
-              <Capa capa={atual.musica.capa} icone={atual.musica.icone} cor={atual.musica.cor} titulo={atual.musica.cd} prioridade />
+              <Arte de={atual.musica} jaCarrega />
               <div className="tv-agora-info">
-                <span className="tv-tocando"><i /><i /><i /><i /> TOCANDO AGORA</span>
-                <h2>{atual.musica.titulo}</h2>
+                <span className="tv-tocando"><i /><i /><i /><i /> Tocando agora</span>
+                <h2 className={atual.musica.titulo.length > 26 ? 'longo' : ''}>{atual.musica.titulo}</h2>
                 <p>{atual.musica.artista}</p>
                 <p className="tv-quem">{quemPediu(atual)}{dedicatoria(atual)}</p>
                 <Progresso item={atual} mostrarTempo />
               </div>
             </>
           ) : (
-            <div className="tv-agora-vazio"><h2>A próxima música é sua!</h2><p>Aponte a câmera do celular para o QR code 👈</p></div>
+            <div className="tv-agora-vazio"><h2>A próxima música<br />é sua!</h2><p>Aponte a câmera do celular para o QR code</p></div>
           )}
         </div>
 
         <div className="tv-listas">
           <div className="tv-fila">
-            <h3>PRÓXIMAS {fila.total_aguardando > 0 && <b>{fila.total_aguardando}</b>}</h3>
-            {fila.fila.length === 0 && <p className="tv-nada">Fila livre: peça agora e toque a seguir! 🎶</p>}
-            <ol>
-              {fila.fila.slice(0, 5).map((i, n) => (
-                <li key={i.id} className={i.prioridade ? 'vip' : ''}>
-                  <b>{i.prioridade ? '⚡' : n + 1}</b>
-                  <Capa capa={i.musica.capa} icone={i.musica.icone} cor={i.musica.cor} titulo="" />
-                  <div><strong>{i.musica.titulo}</strong><span>{i.musica.artista} · {quemPediu(i)}{dedicatoria(i)}</span></div>
-                  <small>{textoEspera(i.espera_segundos)}</small>
-                </li>
-              ))}
+            <h3>{temFila ? 'A seguir' : 'Mais pedidas da casa'}{fila.total_aguardando > 0 && <b>{fila.total_aguardando} na fila</b>}</h3>
+            {!temFila && !top.length && <p className="tv-nada">Fila livre: peça agora e toque a seguir!</p>}
+            <ol style={{ '--n': cabem }}>
+              {temFila
+                ? fila.fila.slice(0, cabem).map((i, n) => <Cartao key={i.id} musica={i.musica} vip={i.prioridade} selo={i.prioridade ? <Icone nome="raio" /> : n + 1} quem={`${quemPediu(i)}${dedicatoria(i)}`} quando={textoEspera(i.espera_segundos)} />)
+                : top.slice(0, cabem).map((m, n) => <Cartao key={m.id} musica={m} selo={n + 1} />)}
             </ol>
           </div>
-          <div className="tv-ranking">
-            <h3>{ranking.length ? '👑 DJs DA NOITE' : '🏆 MAIS TOCADAS'}</h3>
-            <ol>
-              {ranking.length
-                ? ranking.map((d, n) => <li key={n}><b>{['🥇', '🥈', '🥉'][n] ?? n + 1}</b><strong>{d.nome}</strong><small>{d.musicas} ♪</small></li>)
-                : top.map((m, n) => <li key={m.id}><b>{['🥇', '🥈', '🥉'][n] ?? n + 1}</b><strong>{m.titulo}</strong><small>{m.vezes_tocada}x</small></li>)}
-            </ol>
-            {!ranking.length && !top.length && <p className="tv-nada">Seja o primeiro DJ da noite!</p>}
-          </div>
+          {ranking.length > 0 && (
+            <div className="tv-ranking">
+              <h3>DJs da noite</h3>
+              <ol>{ranking.slice(0, 4).map((d, n) => <li key={n}><b>{['🥇', '🥈', '🥉'][n] ?? n + 1}</b><strong>{d.nome}</strong><small>{d.musicas} ♪</small></li>)}</ol>
+            </div>
+          )}
         </div>
 
         <footer className="tv-dica" key={dica}>{conectado ? dica : '⚠️ Sem conexão com o servidor de músicas. Tentando de novo…'}</footer>
       </section>
 
+      <aside className="tv-lado">
+        <img className="tv-logo" src="/logo.webp" alt={tv?.nome ?? 'E&A Superações'} />
+        {tv && <Chamada tv={tv} />}
+      </aside>
+
       <div className="tv-reacoes" aria-hidden="true">{reacoes.map((r) => <span key={r.id} style={{ left: `${r.x}%` }}>{r.emoji}</span>)}</div>
 
+      {novo && !recado && (
+        <div className="tv-novo" key={novo.id} role="status"><Arte de={novo.musica} /><div><small>{novo.prioridade ? '⚡ Furou a fila' : 'Pedido novo'}</small><strong>{novo.musica.titulo}</strong><span>{quemPediu(novo)}{dedicatoria(novo)}</span></div></div>
+      )}
       {propaganda && <div className="tv-propaganda" key={`${propaganda.id}${propaganda.vez ?? ''}`}><Anuncio a={propaganda} /></div>}
       {recado && (
-        <div className="tv-recado" key={recado.id} role="alert"><span>💬 RECADO</span><p>{recado.texto}</p></div>
+        <div className="tv-recado" key={recado.id} role="alert"><span>💬 Recado</span><p>{recado.texto}</p></div>
       )}
     </main>
   );

@@ -32,7 +32,7 @@
 .anuncio-imagem { background: #000; }
 .anuncio-imagem > img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 .anuncio-imagem > p { padding: calc(1.6 * var(--u)) calc(4 * var(--u)); text-align: center; background: #000; font-weight: 700; font-size: calc(2.6 * var(--u)); }
-.anuncio.cartao { aspect-ratio: 16 / 9; height: auto; border-radius: 14px; }
+.anuncio.cartao, .anuncio.cartao-oferta { aspect-ratio: 16 / 9; height: auto; border-radius: 14px; }
 /* Ao lado do QR na TV a caixa é quase quadrada: sobra altura, então letras maiores e uma coluna só. */
 @container (max-aspect-ratio: 1.45) {
   .anuncio .anuncio-texto { gap: calc(2.6 * var(--u)); }

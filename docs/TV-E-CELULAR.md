@@ -54,6 +54,14 @@ Dá para usar um "pedaço" do domínio, como `musica.seudominio.com.br`, e o sit
 
 Nunca aponte o túnel para a porta 3000: ela é a do painel. (Mesmo assim ela recusa quem vem por túnel.)
 
+### O que o cliente vê no celular
+
+- **Início:** em alta na casa, curtidas, ritmos, lançamentos e pedir de novo.
+- **Buscar:** mostra músicas, artistas, CDs e ritmos a cada letra, e perdoa erro de digitação.
+- **Pagar:** a música escolhida vai junto com o Pix e **entra na fila sozinha** quando ele é confirmado, mesmo com a
+  página fechada. Se ela não puder entrar (fila cheia, alguém pediu a mesma antes), o crédito fica guardado e ele é avisado.
+- **Fila e player:** o lugar na fila, o tempo estimado e as reações que sobem na TV.
+
 ## 4. Propaganda
 
 Painel → **Propaganda**. Modelos: combo, preço de doses, evento, aviso e imagem pronta. De fábrica entra uma a cada
@@ -75,6 +83,7 @@ avisa se o texto falar disso.
 | Recado na TV | R$ 5, só aparece depois que a casa aprova | Recados |
 | Limite por celular | R$ 100 a cada 30 min | Regras |
 | Mesma música | não repete em 30 min | Regras |
+| Divisão com a boate | 50% no painel | `DIVISAO_USUARIO` no `.env` (100 se a casa é sua) |
 | Nome, dedicatória e "DJs da noite" na TV | ligado, com filtro de palavrão | QR e TV |
 
 O saldo fica guardado no navegador do celular do cliente. Se ele apagar os dados do navegador ou usar aba anônima,
@@ -82,7 +91,7 @@ perde o acesso ao saldo: nesse caso dê a cortesia ou um vale pelo painel.
 
 ## 6. Teste antes de abrir
 
-1. No 4G, escaneie o QR da TV. 2. Pague um Pix de R$ 5 de verdade. 3. Peça uma música e confira o som.
+1. No 4G, escaneie o QR da TV. 2. Escolha uma música e pague um Pix de R$ 5 de verdade. 3. Não volte à página: a música tem de entrar sozinha. Confira o som.
 4. Peça outra com "furar a fila". 5. Mostre uma propaganda. 6. Desligue e ligue o computador: a TV deve voltar sozinha.
 
 Sem internet, a fila continua tocando, mas ninguém consegue pedir nem pagar pelo celular.

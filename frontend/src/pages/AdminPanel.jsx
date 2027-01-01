@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, baixar, buscarArquivo } from '../api.js';
+import Icone from '../components/Icone.jsx';
 import Acesso from './admin/Acesso.jsx';
 import Alertas from './admin/Alertas.jsx';
 import AoVivo from './admin/AoVivo.jsx';
@@ -21,32 +22,20 @@ import Resumo from './admin/Resumo.jsx';
 import Sistema from './admin/Sistema.jsx';
 import Sugestoes from './admin/Sugestoes.jsx';
 import Vales from './admin/Vales.jsx';
+import './painel.css';
 
 const CHAVE = 'jukebox_admin';
 const lerToken = () => { try { return sessionStorage.getItem(CHAVE); } catch { return null; } };
 const gravarToken = (t) => { try { t ? sessionStorage.setItem(CHAVE, t) : sessionStorage.removeItem(CHAVE); } catch { /* sem storage */ } };
 
-const ABAS = [
-  ['resumo', '📊 Resumo'],
-  ['propaganda', '📺 Propaganda'],
-  ['acesso', '📱 QR e TV'],
-  ['relatorio', '📈 Relatório'],
-  ['player', '▶ Player'],
-  ['console', '🎛 Console'],
-  ['recados', '💬 Recados'],
-  ['biblioteca', '💿 Biblioteca'],
-  ['novo', '➕ Novo CD'],
-  ['importar', '📥 Importar'],
-  ['internet', '🌐 Internet'],
-  ['cortesia', '🎁 Cortesia'],
-  ['vales', '🎟 Vales'],
-  ['regras', '⚙ Regras'],
-  ['divulgacao', '🔔 Vinhetas'],
-  ['sugestoes', '💡 Sugestões'],
-  ['alertas', '📲 Alertas'],
-  ['sistema', '🖥 Sistema'],
-  ['cadastros', '🏷 Cadastros'],
+// Menu por assunto: o que o dono usa toda noite vem primeiro.
+const MENU = [
+  ['Hoje', [['resumo', 'inicio', 'Início'], ['player', 'tocar', 'Player e fila'], ['console', 'controles', 'Console'], ['recados', 'recado', 'Recados'], ['relatorio', 'grafico', 'Relatório']]],
+  ['Vender', [['propaganda', 'tv', 'Propaganda'], ['acesso', 'qr', 'QR e TV'], ['vales', 'vale', 'Vales'], ['cortesia', 'presente', 'Cortesia'], ['regras', 'regras', 'Regras e preços']]],
+  ['Músicas', [['biblioteca', 'disco', 'Biblioteca'], ['novo', 'mais', 'Novo CD'], ['importar', 'importar', 'Importar'], ['internet', 'globo', 'Internet'], ['sugestoes', 'ideia', 'Sugestões'], ['cadastros', 'etiqueta', 'Cadastros']]],
+  ['Sistema', [['divulgacao', 'sino', 'Vinhetas'], ['alertas', 'alerta', 'Alertas'], ['sistema', 'sistema', 'Sistema']]],
 ];
+const NOMES = Object.fromEntries(MENU.flatMap(([, itens]) => itens.map(([chave, , nome]) => [chave, nome])));
 
 function Login({ aoEntrar }) {
   const [senha, setSenha] = useState('');
@@ -64,10 +53,10 @@ function Login({ aoEntrar }) {
   return (
     <form className="admin-login card" onSubmit={entrar}>
       <img className="admin-login-logo" src="/logo.webp" alt="E&A Superações" />
-      <h1>🔒 Painel</h1>
+      <h1>Painel do dono</h1>
       <input className="campo" type="password" placeholder="Senha" autoFocus value={senha} onChange={(e) => setSenha(e.target.value)} />
       {erro && <p className="aviso aviso-erro">{erro}</p>}
-      <button className="btn btn-grande" disabled={!senha}>ENTRAR</button>
+      <button className="btn btn-grande" disabled={!senha}>Entrar</button>
     </form>
   );
 }
@@ -77,6 +66,8 @@ export default function AdminPanel() {
   const [aba, setAba] = useState('resumo');
   const [versao, setVersao] = useState(0);
   const [saude, setSaude] = useState(null);
+  const [menu, setMenu] = useState(false); // no celular o menu abre por cima
+  const irPara = useCallback((chave) => { setAba(chave); setMenu(false); window.scrollTo(0, 0); }, []);
 
   const sair = useCallback(() => { gravarToken(null); setToken(null); }, []);
 
@@ -85,11 +76,6 @@ export default function AdminPanel() {
     if (erro.status === 401) sair();
     throw erro;
   }), [token, sair]);
-
-  // Com muitas abas no celular, a ativa pode ficar fora da tela: rola até ela.
-  useEffect(() => {
-    document.querySelector('.aba.ativa')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  }, [aba]);
 
   // Arquivos protegidos (CSV, backup): baixa com o token e entrega ao navegador.
   const baixarArquivo = useCallback((caminho, nome) => baixar(caminho, token, nome).catch((erro) => {
@@ -119,17 +105,34 @@ export default function AdminPanel() {
     return () => { clearInterval(id); eventos.close(); };
   }, [token, atualizarSaude]);
 
-  if (!token) return <main className="admin"><Login aoEntrar={setToken} /></main>;
+  if (!token) return <main className="admin painel-login"><Login aoEntrar={setToken} /></main>;
 
   return (
+    <div className={`painel ${menu ? 'menu-aberto' : ''}`}>
+      <aside className="painel-menu">
+        <div className="painel-marca"><img src="/logo-p.webp" alt="" /><strong>E&amp;A Superações<em>Music</em></strong></div>
+        <nav aria-label="Menu do painel">
+          {MENU.map(([grupo, itens]) => (
+            <div key={grupo}>
+              <h2>{grupo}</h2>
+              {itens.map(([chave, icone, nome]) => (
+                <button key={chave} aria-current={aba === chave ? 'page' : undefined} onClick={() => irPara(chave)}>
+                  <Icone nome={icone} />{nome}{chave === 'recados' && saude?.recados_pendentes > 0 && <b>{saude.recados_pendentes}</b>}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </aside>
+      <button className="painel-veu" aria-label="Fechar menu" tabIndex={menu ? 0 : -1} onClick={() => setMenu(false)} />
+
     <main className="admin">
-      <header className="admin-topo">
-        <h1 className="admin-marca"><img src="/logo-p.webp" alt="" /> E&amp;A Superações Music</h1>
-        <div>
-          <Link to="/telao" className="btn btn-fantasma btn-pequeno">TV</Link>
-          <Link to="/" className="btn btn-fantasma btn-pequeno">Máquina</Link>
-          <button className="btn btn-fantasma btn-pequeno" onClick={sair}>Sair</button>
-        </div>
+      <header className="painel-topo">
+        <button className="painel-abrir" aria-label="Abrir menu" onClick={() => setMenu(true)}><Icone nome="menu" /></button>
+        <h1>{NOMES[aba]}</h1>
+        <Link to="/telao"><Icone nome="tv" /><span>Ver TV</span></Link>
+        <Link to="/"><Icone nome="controles" /><span>Máquina</span></Link>
+        <button onClick={sair}><Icone nome="sair" /><span>Sair</span></button>
       </header>
 
       {saude?.player.simulado && (
@@ -138,23 +141,12 @@ export default function AdminPanel() {
             🔇 <b>SEM SOM:</b> o player está simulado, então nenhuma música toca de verdade (e as músicas “passam” em poucos segundos).
             Instale o VLC (<code>winget install VideoLAN.VLC</code>) ou o mpv e reinicie o servidor.
           </span>
-          <button className="btn btn-pequeno" onClick={() => setAba('sistema')}>Ver detalhes</button>
+          <button className="btn btn-pequeno" onClick={() => irPara('sistema')}>Ver detalhes</button>
         </div>
       )}
 
-      {aba !== 'player' && <AoVivo chamar={chamar} versao={versao} />}
-
-      <nav className="abas" role="tablist">
-        {ABAS.map(([chave, rotulo]) => (
-          <button key={chave} role="tab" aria-selected={aba === chave} className={`aba ${aba === chave ? 'ativa' : ''}`} onClick={() => setAba(chave)}>
-            {rotulo}
-            {chave === 'recados' && saude?.recados_pendentes > 0 && <b className="aba-badge mono">{saude.recados_pendentes}</b>}
-          </button>
-        ))}
-      </nav>
-
       <section className="admin-conteudo">
-        {aba === 'resumo' && <Resumo chamar={chamar} />}
+        {aba === 'resumo' && <Resumo chamar={chamar} irPara={irPara} />}
         {aba === 'propaganda' && <Anuncios chamar={chamar} />}
         {aba === 'acesso' && <Acesso chamar={chamar} />}
         {aba === 'relatorio' && <Relatorio chamar={chamar} baixarArquivo={baixarArquivo} />}
@@ -162,7 +154,7 @@ export default function AdminPanel() {
         {aba === 'console' && <Console chamar={chamar} />}
         {aba === 'recados' && <Recados chamar={chamar} />}
         {aba === 'biblioteca' && <Biblioteca chamar={chamar} versao={versao} />}
-        {aba === 'novo' && <NovoCd chamar={chamar} aoCriar={() => setAba('biblioteca')} />}
+        {aba === 'novo' && <NovoCd chamar={chamar} aoCriar={() => irPara('biblioteca')} />}
         {aba === 'importar' && <Importar chamar={chamar} aoImportar={() => setVersao((v) => v + 1)} />}
         {aba === 'internet' && <Internet chamar={chamar} />}
         {aba === 'cortesia' && <Cortesia chamar={chamar} />}
@@ -175,5 +167,7 @@ export default function AdminPanel() {
         {aba === 'cadastros' && <Cadastros chamar={chamar} />}
       </section>
     </main>
+      <AoVivo chamar={chamar} versao={versao} aoAbrir={() => irPara('player')} />
+    </div>
   );
 }

@@ -1,0 +1,7 @@
+.arte { display: block; flex: none; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #24242b; overflow: hidden; }
+.arte.redonda { border-radius: 50%; }
+.arte-feita { container-type: size; position: relative; display: grid; place-items: center;
+  background: radial-gradient(circle at 78% 20%, hsl(calc(var(--m) + 45) 85% 60% / 0.9), transparent 52%), linear-gradient(145deg, hsl(var(--m) 62% 44%), hsl(calc(var(--m) - 35) 65% 17%)); }
+.arte-feita::before { content: ''; position: absolute; inset: 12%; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.22); box-shadow: 0 0 0 9cqw rgb(255 255 255 / 0.05), inset 0 0 0 10cqw rgb(0 0 0 / 0.08); }
+.arte-feita b { position: relative; color: #fff; font-weight: 800; font-size: 36cqw; line-height: 1; letter-spacing: -0.04em; text-shadow: 0 2cqw 8cqw rgb(0 0 0 / 0.35); }
+.icone { display: block; flex: none; }

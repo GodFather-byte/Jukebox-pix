@@ -10,6 +10,10 @@ no 4G, propaganda a cada 5 min. Local: E&A Superações Adega e Tabacaria 2.
   túnel rápido não aceita SSE) e `frontend/src/celular/`. Sessões com `origem = 'celular'`.
 - Túnel: `backend/services/acesso.js` liga o cloudflared, lê o endereço, confere e religa. QR some da TV se cair.
 - TV nova (`Telao.jsx`): QR, fila, ranking "DJs da noite", reações, recado. Propagandas: `cartazes.js` com tipos.
+- Música junto com o Pix: `pagamentos.iniciar({ pedido })` confere as regras antes de cobrar (`fila.conferir`) e
+  `confirmar` credita e põe na fila na mesma transação. Se não puder entrar, o crédito fica e o motivo volta no Pix.
+- Celular, TV e painel redesenhados. Busca a cada letra em `services/busca.js` (~10 ms com 30 mil músicas).
+- O PR 18 (`pedido-pelo-celular`, de dezembro) faz o mesmo por outro caminho: não juntar os dois.
 - Limite de R$/30 min agora é por sessão. Ajustes de fábrica com celular ligado: `aplicarPerfilTv` (só na 1ª vez e
   sem trocar o que o dono já escolheu).
 - Desktop: `TELA_INICIAL=tv|maquina`, campos do túnel na configuração, cloudflared no instalador, nome e ícone novos.

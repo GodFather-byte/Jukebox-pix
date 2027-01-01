@@ -63,9 +63,59 @@ export function useBusca(caminho) {
   return s;
 }
 
-export function useAtraso(valor, ms) {
-  const [v, setV] = useState(valor);
-  const id = useRef(null);
-  useEffect(() => { id.current = setTimeout(() => setV(valor), ms); return () => clearTimeout(id.current); }, [valor, ms]);
-  return v;
+// Pesquisa enquanto digita: espera um instante, guarda o que já buscou e mantém o resultado anterior na tela até o
+// novo chegar (nada pisca). Resposta atrasada de um texto antigo é descartada.
+const jaBuscado = new Map();
+export function usePesquisa(texto) {
+  const termo = texto.trim().replace(/\s+/g, ' ').toLowerCase();
+  const [s, setS] = useState({ termo: '', dados: null, erro: null });
+  useEffect(() => {
+    if (!termo) { setS({ termo: '', dados: null, erro: null }); return undefined; }
+    if (jaBuscado.has(termo)) { setS({ termo, dados: jaBuscado.get(termo), erro: null }); return undefined; }
+    let ativo = true;
+    const id = setTimeout(() => {
+      api(`/buscar?q=${encodeURIComponent(termo)}`).then((dados) => {
+        if (jaBuscado.size > 60) jaBuscado.clear();
+        jaBuscado.set(termo, dados);
+        setTimeout(() => jaBuscado.delete(termo), 60_000);
+        if (ativo) setS({ termo, dados, erro: null });
+      }).catch((erro) => ativo && setS((a) => ({ ...a, termo, erro: erro.message })));
+    }, 120);
+    return () => { ativo = false; clearTimeout(id); };
+  }, [termo]);
+  return { ...s, atual: s.termo === termo };
+}
+
+// Listas pequenas guardadas no aparelho: curtidas e últimas pesquisas.
+export function useLista(chave, maximo) {
+  const [lista, setLista] = useState(() => { try { const l = JSON.parse(ler(chave)); return Array.isArray(l) ? l : []; } catch { return []; } });
+  const gravar = (nova) => { const l = nova.slice(0, maximo); setLista(l); guardar(chave, JSON.stringify(l)); };
+  return {
+    lista,
+    tem: (v) => lista.includes(v),
+    porNaFrente: (v) => gravar([v, ...lista.filter((x) => x !== v)]),
+    tirar: (v) => gravar(lista.filter((x) => x !== v)),
+    limpar: () => gravar([]),
+  };
+}
+
+// Onde o cliente está, no histórico do navegador: o botão "voltar" do celular fecha a folha ou volta a página em vez de
+// sair do site. Folhas (pedido, Pix, player) só reabrem com "voltar" quando é do Pix para o pedido.
+export function useVista(primeira) {
+  const [vista, setVista] = useState(primeira);
+  const atual = useRef(vista);
+  const por = useCallback((v) => { atual.current = v; setVista(v); }, []);
+  useEffect(() => {
+    window.history.replaceState(atual.current, '');
+    const voltou = (e) => {
+      const alvo = e.state ?? primeira;
+      por(atual.current.folha === 'pix' && alvo.folha === 'pedido' ? alvo : { ...alvo, folha: null });
+    };
+    window.addEventListener('popstate', voltou);
+    return () => window.removeEventListener('popstate', voltou);
+  }, [por]);
+  const ir = useCallback((muda) => { const v = { ...atual.current, ...muda }; window.history.pushState(v, ''); por(v); }, [por]);
+  const trocar = useCallback((muda) => { const v = { ...atual.current, ...muda }; window.history.replaceState(v, ''); por(v); }, [por]);
+  const voltar = useCallback(() => window.history.back(), []);
+  return { vista, ir, trocar, voltar };
 }

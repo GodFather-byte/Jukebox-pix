@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
 import GraficoColunas from './GraficoColunas.jsx';
 import { formatarReais } from '../../api.js';
+import Icone from '../../components/Icone.jsx';
 
 const PERIODOS = [
   ['hoje', 'Hoje'],
   ['semana', 'Últimos 7 dias'],
   ['mes', 'Este mês'],
 ];
+const ATALHOS = [
+  ['propaganda', 'tv', 'Criar propaganda', 'Combo, doses ou evento'],
+  ['acesso', 'qr', 'QR para as mesas', 'Ver e imprimir'],
+  ['cortesia', 'presente', 'Dar cortesia', 'Crédito grátis'],
+  ['regras', 'regras', 'Regras e preços', 'Bônus, furar fila'],
+];
 
-export default function Resumo({ chamar }) {
+export default function Resumo({ chamar, irPara }) {
   const [stats, setStats] = useState(null);
   const [erro, setErro] = useState('');
 
@@ -22,34 +29,49 @@ export default function Resumo({ chamar }) {
   if (erro) return <p className="aviso aviso-erro">{erro}</p>;
   if (!stats) return <div className="estado"><span className="carregando" /></div>;
 
+  const { hoje } = stats.periodos;
   const maxCategoria = Math.max(...stats.categorias.map((c) => c.total), 1);
 
   return (
     <>
+      <section className="hoje">
+        <div className="hoje-dinheiro">
+          <span>Recebido hoje</span>
+          <strong>{formatarReais(hoje.arrecadado)}</strong>
+          <small>Ontem foram {formatarReais(stats.ontem.arrecadado)}</small>
+        </div>
+        <dl>
+          <div><dt>Músicas tocadas</dt><dd>{hoje.tocadas}</dd></div>
+          <div><dt>Pagamentos</dt><dd>{stats.hoje_pagamentos}</dd></div>
+          <div><dt>Valor médio</dt><dd>{stats.hoje_pagamentos ? formatarReais(hoje.arrecadado / stats.hoje_pagamentos) : '—'}</dd></div>
+        </dl>
+      </section>
+
+      <div className="atalhos-painel">
+        {ATALHOS.map(([chave, icone, nome, sub]) => <button key={chave} onClick={() => irPara(chave)}><Icone nome={icone} /><strong>{nome}</strong><small>{sub}</small></button>)}
+      </div>
+
       <div className="tiles">
         {PERIODOS.map(([chave, rotulo]) => {
           const p = stats.periodos[chave];
           return (
             <div key={chave} className="tile">
               <span className="rotulo">{rotulo}</span>
-              <div className="tile-valor">{formatarReais(p.usuario)}</div>
-              <small>sua parte ({stats.divisao_usuario}%)</small>
+              <div className="tile-valor">{formatarReais(p.arrecadado)}</div>
+              <small>recebido em Pix, cartão e notas</small>
               <dl className="tile-detalhes">
+                {p.por_metodo && <div><dt>Pix · Cartão · Notas</dt><dd className="mono">{formatarReais(p.por_metodo.pix)} · {formatarReais(p.por_metodo.cartao)} · {formatarReais(p.por_metodo.nota)}</dd></div>}
                 <div><dt>Músicas tocadas</dt><dd className="mono">{p.tocadas}</dd></div>
                 <div><dt>Dessas, de cortesia (grátis)</dt><dd className="mono">{p.cortesia}</dd></div>
-                {p.recados > 0 && <div><dt>Recados no telão</dt><dd className="mono">{p.recados}</dd></div>}
-                <div><dt>Faturado (músicas e recados)</dt><dd className="mono">{formatarReais(p.bruto)}</dd></div>
-                <div><dt>Parte da boate</dt><dd className="mono">{formatarReais(p.boate)}</dd></div>
-                <div><dt>Recebido (Pix, cartão e notas)</dt><dd className="mono">{formatarReais(p.arrecadado)}</dd></div>
-                {p.por_metodo && (
-                  <div><dt>Pix · Cartão · Notas</dt><dd className="mono">{formatarReais(p.por_metodo.pix)} · {formatarReais(p.por_metodo.cartao)} · {formatarReais(p.por_metodo.nota)}</dd></div>
-                )}
+                {p.recados > 0 && <div><dt>Recados na TV</dt><dd className="mono">{p.recados}</dd></div>}
+                <div><dt>Já tocado (músicas e recados)</dt><dd className="mono">{formatarReais(p.bruto)}</dd></div>
+                {stats.divisao_usuario < 100 && <><div><dt>Sua parte ({stats.divisao_usuario}%)</dt><dd className="mono">{formatarReais(p.usuario)}</dd></div><div><dt>Parte da boate</dt><dd className="mono">{formatarReais(p.boate)}</dd></div></>}
               </dl>
             </div>
           );
         })}
       </div>
-      <p className="nota">A divisão considera só as músicas pagas efetivamente tocadas e os recados que foram ao ar (cortesia, vales e playlist automática ficam de fora). “Recebido” inclui créditos ainda não usados ou vencidos.</p>
+      <p className="nota">“Já tocado” considera só as músicas pagas efetivamente tocadas e os recados que foram ao ar (cortesia, vales e playlist automática ficam de fora). “Recebido” inclui créditos ainda não usados ou vencidos.</p>
 
       <GraficoColunas
         titulo="Músicas tocadas por dia (últimos 14 dias)"
