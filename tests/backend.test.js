@@ -150,11 +150,16 @@ function iniciarServidor(t, extras = {}) {
   const codigo = `
     import { EventEmitter } from 'node:events';
     process.parentPort = new EventEmitter();
-    process.parentPort.postMessage = mensagem => process.send(mensagem);
+    // process.send termina depois; sair antes disso perderia a última mensagem (acontece no Windows).
+    let enviando = 0;
+    const enviar = mensagem => { enviando += 1; process.send(mensagem, () => { enviando -= 1; }); };
+    const sair = process.exit;
+    process.exit = codigo => (enviando ? setImmediate(() => process.exit(codigo)) : sair(codigo));
+    process.parentPort.postMessage = enviar;
     process.on('message', data => process.parentPort.emit('message', { data }));
     const { db } = await import('./backend/database.js');
     const fechar = db.close.bind(db);
-    db.close = () => { fechar(); process.send({ type: 'db-closed', open: db.open }); };
+    db.close = () => { fechar(); enviar({ type: 'db-closed', open: db.open }); };
     const backend = await import('./backend/server.js');
     if (!backend.servidor || typeof backend.encerrar !== 'function') throw new Error('exports ausentes');
   `;
@@ -169,7 +174,8 @@ function iniciarServidor(t, extras = {}) {
   filho.stderr.on('data', (parte) => { saida += parte; });
   const mensagens = [];
   filho.on('message', (mensagem) => mensagens.push(mensagem));
-  const fim = once(filho, 'exit');
+  // 'close' e não 'exit': só ele garante que as últimas mensagens do servidor já foram lidas.
+  const fim = once(filho, 'close');
   t.after(async () => {
     if (filho.exitCode === null && filho.signalCode === null) {
       filho.kill('SIGKILL');

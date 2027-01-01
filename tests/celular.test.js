@@ -12,10 +12,11 @@ import { fileURLToPath } from 'node:url';
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SENHA = 'senha-de-teste-123';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
-const novaPasta = (t) => {
+// No Windows o banco fica preso até o servidor sair: quem sobe um servidor apaga a pasta só depois de pará-lo.
+const apagar = (pasta) => fs.rmSync(pasta, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+const novaPasta = () => {
   const pasta = path.join(raiz, 'tests', `.celular-${randomUUID()}`);
   fs.mkdirSync(pasta, { recursive: true });
-  t.after(() => fs.rmSync(pasta, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   return pasta;
 };
 async function portaLivre() {
@@ -28,7 +29,7 @@ async function portaLivre() {
 
 async function subir(t, extras = {}) {
   const [porta, portaCelular] = [await portaLivre(), await portaLivre()];
-  const dados = extras.dados ?? novaPasta(t);
+  const dados = novaPasta();
   const env = {
     ...process.env, DOTENV_CONFIG_PATH: path.join(raiz, 'tests', '.env-inexistente'), DOTENV_CONFIG_QUIET: 'true', NODE_ENV: 'test',
     PLAYER: 'sim', PAYMENT_PROVIDER: 'mock', PUBLIC_URL: '', ADMIN_PASSWORD: SENHA, JUKEBOX_DATA_DIR: dados, HOST: '127.0.0.1',
@@ -38,7 +39,7 @@ async function subir(t, extras = {}) {
   const filho = spawn(process.execPath, ['backend/server.js'], { cwd: raiz, env, stdio: 'ignore' });
   const saiu = once(filho, 'exit');
   const parar = async (sinal = 'SIGKILL') => { if (filho.exitCode === null && filho.signalCode === null) filho.kill(sinal); await saiu; };
-  t.after(() => parar());
+  t.after(async () => { await parar(); apagar(dados); });
   const pedir = (base) => async (rota, { corpo, metodo = corpo ? 'POST' : 'GET', sessao, token, cabecalhos } = {}) => {
     const r = await fetch(`${base}${rota}`, {
       method: metodo, signal: AbortSignal.timeout(10_000), body: corpo && JSON.stringify(corpo),
@@ -188,7 +189,8 @@ test('celular desligado: nada de porta extra nem mudança de regras para quem s�
 
 // O falso imita a saída do cloudflared. É um script com #!: não roda direto no Windows.
 test('túnel: o QR só aparece com conexão, volta depois de cair e o token não vai na linha de comando', { timeout: 60_000, skip: process.platform === 'win32' }, async (t) => {
-  const pasta = novaPasta(t);
+  const pasta = novaPasta();
+  t.after(() => apagar(pasta));
   const falso = path.join(pasta, 'cloudflared');
   const registro = path.join(pasta, 'registro.txt');
   fs.writeFileSync(path.join(pasta, 'package.json'), '{"type":"commonjs"}');
