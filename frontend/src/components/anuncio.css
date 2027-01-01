@@ -1,0 +1,51 @@
+/* --u: medida que cabe na caixa, deitada (16:9 no celular) ou quase quadrada (ao lado do QR na TV). */
+.anuncio > * { --u: min(1cqw, 1.72cqh); }
+.anuncio { container-type: size; position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; color: #fff; background:
+  repeating-conic-gradient(from 0deg at 50% 110%, rgba(255, 120, 20, 0.14) 0 6deg, transparent 6deg 12deg),
+  radial-gradient(110% 90% at 50% 112%, #b3160f 0%, #4a0907 42%, #0a0809 78%); }
+.anuncio-doses { background: repeating-conic-gradient(from 0deg at 50% 110%, rgba(63, 160, 255, 0.12) 0 6deg, transparent 6deg 12deg), radial-gradient(110% 90% at 50% 112%, #0f4fbd 0%, #0a2050 42%, #08080b 78%); }
+.anuncio-evento { background: repeating-conic-gradient(from 0deg at 50% 110%, rgba(255, 194, 26, 0.14) 0 6deg, transparent 6deg 12deg), radial-gradient(110% 90% at 50% 112%, #c47a00 0%, #4d2a04 42%, #0a0809 78%); }
+.anuncio-combo .anuncio-texto h2 { font-size: calc(6.4 * var(--u)); }
+.anuncio-miolo { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: calc(4 * var(--u)); padding: calc(3 * var(--u)) calc(5 * var(--u)) calc(1 * var(--u)); }
+.anuncio-foto { width: 42%; height: 92%; object-fit: cover; border-radius: calc(2 * var(--u)); border: calc(0.4 * var(--u)) solid #ffc21a; box-shadow: 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.6); }
+.anuncio-texto { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: center; gap: calc(1.6 * var(--u)); text-align: center; }
+.anuncio-selo { padding: calc(0.5 * var(--u)) calc(2 * var(--u)); border-radius: calc(99 * var(--u)); background: #ffc21a; color: #1a0d00; font-weight: 800; font-size: calc(2 * var(--u)); letter-spacing: 0.08em; }
+.anuncio .anuncio-texto h2 { margin: 0; font-family: 'Anton', 'Montserrat', sans-serif; font-weight: 400; text-transform: uppercase; font-size: calc(8 * var(--u)); line-height: 1.12; text-wrap: balance; overflow-wrap: anywhere; color: #ffc21a; background: linear-gradient(#fff3b0, #ffc21a 50%, #ff8a00); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.anuncio .anuncio-texto h2.longo, .com-foto .anuncio-texto h2 { font-size: calc(5.4 * var(--u)); }
+.anuncio p { margin: 0; }
+.anuncio-data { font-size: calc(3.4 * var(--u)); text-transform: uppercase; }
+.anuncio-legenda { font-size: calc(2.5 * var(--u)); line-height: 1.3; text-wrap: balance; max-width: calc(70 * var(--u)); }
+.anuncio-preco { font-family: 'Anton', sans-serif; font-size: calc(9.5 * var(--u)); line-height: 1.05; color: #fff; text-shadow: 0 calc(0.4 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, 0.6); white-space: nowrap; }
+.com-foto .anuncio-preco { font-size: calc(8 * var(--u)); }
+.anuncio-preco small { font-size: 0.4em; color: #ffc21a; margin-right: calc(0.6 * var(--u)); vertical-align: 0.9em; }
+.anuncio-preco sup { font-size: 0.45em; vertical-align: 0.95em; line-height: 0; }
+.anuncio-itens { width: 100%; max-width: calc(74 * var(--u)); display: grid; gap: calc(0.9 * var(--u)) calc(5 * var(--u)); margin: 0; padding: 0; list-style: none; font-size: calc(3.2 * var(--u)); font-weight: 700; }
+.anuncio-itens.duas { grid-template-columns: 1fr 1fr; max-width: calc(88 * var(--u)); font-size: calc(2.5 * var(--u)); }
+.com-foto .anuncio-itens { grid-template-columns: 1fr; font-size: calc(2.2 * var(--u)); }
+.anuncio-combo .anuncio-itens { font-size: calc(2.6 * var(--u)); }
+.anuncio-itens li { display: flex; align-items: baseline; gap: calc(1 * var(--u)); min-width: 0; text-align: left; }
+.anuncio-itens li:has(> span:only-child) { justify-content: center; text-align: center; }
+.anuncio-itens i { flex: 1; min-width: calc(2 * var(--u)); border-bottom: calc(0.3 * var(--u)) dotted rgba(255, 255, 255, 0.4); }
+.anuncio-itens b { color: #ffc21a; white-space: nowrap; }
+.anuncio footer { display: flex; align-items: center; justify-content: center; gap: calc(2 * var(--u)); min-height: calc(7 * var(--u)); padding: calc(0.6 * var(--u)) calc(3 * var(--u)) calc(1 * var(--u)); font-size: calc(1.5 * var(--u)); color: #e9e3da; }
+.anuncio footer img { height: calc(6.4 * var(--u)); }
+.anuncio-imagem { background: #000; }
+.anuncio-imagem > img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.anuncio-imagem > p { padding: calc(1.6 * var(--u)) calc(4 * var(--u)); text-align: center; background: #000; font-weight: 700; font-size: calc(2.6 * var(--u)); }
+.anuncio.cartao { aspect-ratio: 16 / 9; height: auto; border-radius: 14px; }
+/* Ao lado do QR na TV a caixa é quase quadrada: sobra altura, então letras maiores e uma coluna só. */
+@container (max-aspect-ratio: 1.45) {
+  .anuncio .anuncio-texto { gap: calc(2.6 * var(--u)); }
+  .anuncio .anuncio-texto h2 { font-size: calc(9.5 * var(--u)); }
+  .anuncio .anuncio-texto h2.longo { font-size: calc(7.6 * var(--u)); }
+  .anuncio .anuncio-itens, .anuncio .anuncio-itens.duas { grid-template-columns: 1fr; max-width: calc(78 * var(--u)); font-size: calc(4.2 * var(--u)); }
+  .anuncio .anuncio-legenda { font-size: calc(3.4 * var(--u)); }
+  .anuncio .anuncio-data { font-size: calc(5 * var(--u)); }
+  .anuncio .anuncio-preco { font-size: calc(16 * var(--u)); }
+  .com-foto .anuncio-miolo { flex-direction: column; gap: calc(2 * var(--u)); }
+  .com-foto .anuncio-texto { flex: none; width: 100%; gap: calc(1.2 * var(--u)); }
+  .com-foto .anuncio-foto { width: auto; max-width: 90%; height: auto; flex: 1; min-height: 0; object-fit: contain; border: 0; box-shadow: none; }
+  .com-foto .anuncio-texto h2, .com-foto .anuncio-texto h2.longo { font-size: calc(6.6 * var(--u)); }
+  .com-foto .anuncio-itens, .com-foto .anuncio-itens.duas { font-size: calc(3 * var(--u)); grid-template-columns: 1fr 1fr; gap: calc(0.6 * var(--u)) calc(4 * var(--u)); }
+  .com-foto .anuncio-preco { font-size: calc(10 * var(--u)); }
+}

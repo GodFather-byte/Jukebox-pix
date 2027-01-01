@@ -1,6 +1,8 @@
-# 🎵 Jukebox Pix
+# 🎵 E&A Superações Music
 
-Jukebox digital para boates, em aplicativo de Windows e Linux. **Tudo acontece na tela da máquina**, no estilo das jukebox de bar (capas, lista de faixas, botões RITMO / PÁGINA / TOCAR): o cliente coloca créditos com **Pix** (o QR abre na própria tela), **cartão de débito ou crédito** (maquininha Mercado Pago Point) ou **dinheiro** (noteiro), e escolhe a música pelos botões da máquina ou tocando na tela. O celular do cliente não acessa o jukebox. Tudo roda num computador na própria casa; só o Pix e o cartão usam a internet.
+Jukebox digital para boates, em aplicativo de Windows e Linux. A **tela da máquina** segue o estilo das jukebox de bar (capas, lista de faixas, botões RITMO / PÁGINA / TOCAR): o cliente coloca créditos com **Pix** (o QR abre na própria tela), **cartão de débito ou crédito** (maquininha Mercado Pago Point) ou **dinheiro** (noteiro), e escolhe a música pelos botões da máquina ou tocando na tela. Na **TV do salão** aparecem um QR code, a fila e as propagandas: o cliente também pode pedir e pagar pelo **próprio celular, no 4G**. Tudo roda num computador na própria casa.
+
+> **TV, QR code, domínio e propaganda:** [docs/TV-E-CELULAR.md](docs/TV-E-CELULAR.md).
 
 ## Aplicativo desktop (Windows e Linux x64)
 
@@ -11,7 +13,7 @@ Jukebox digital para boates, em aplicativo de Windows e Linux. **Tudo acontece n
 
 Baixe o instalador `.exe` (Windows) ou `.AppImage`/`.deb` (Linux) em **Releases**. Em builds manuais ou de pull request, abra **Actions → Desktop → execução → Artifacts**, baixe e extraia o arquivo da sua plataforma. Artefatos de PR são builds de teste: confira a origem antes de executá-los. **Node.js só é necessário para desenvolvimento**, não para usar o aplicativo empacotado.
 
-- **Windows:** execute o instalador e abra **Jukebox Pix** pelo atalho criado pelo instalador. O executável não tem assinatura digital; o Windows/SmartScreen pode exibir um aviso de editor desconhecido. Não desative as proteções do sistema: use apenas arquivos de origem verificada.
+- **Windows:** execute o instalador e abra **E&A Superações Music** pelo atalho criado pelo instalador. O executável não tem assinatura digital; o Windows/SmartScreen pode exibir um aviso de editor desconhecido. Não desative as proteções do sistema: use apenas arquivos de origem verificada.
 - **Linux:** para AppImage, dê permissão de execução (`chmod +x "arquivo.AppImage"`) e abra-o; algumas distribuições precisam instalar o suporte FUSE. Para Debian/Ubuntu, instale o `.deb` com `sudo apt install ./arquivo.deb` e abra pelo menu de aplicativos. A integração/atalho de AppImage depende do ambiente; mantenha o arquivo em um local permanente.
 - **O instalador já traz as ferramentas.** No Windows vêm o mpv (player), o ffmpeg (volume parelho) e o yt-dlp (músicas da internet). No Linux vêm o ffmpeg e o yt-dlp; o player vem do sistema: o `.deb` instala o mpv sozinho, e quem usa o AppImage instala com `sudo apt install mpv`. Um player real é obrigatório em produção. Um caminho escrito no `.env` (`MPV_PATH`, `VLC_PATH`, `FFMPEG_PATH`, `YTDLP_PATH`) vale mais que o do instalador. O yt-dlp roda de uma cópia na pasta de dados, para o botão **Atualizar o yt-dlp** do painel funcionar.
 
@@ -22,9 +24,9 @@ No primeiro uso abre a **tela de configuração**, sem precisar editar arquivo:
 
 A mesma tela tem **Abrir o jukebox sozinho quando o computador ligar**, que já vem marcado. No Windows o aplicativo entra na inicialização; no Linux vira um atalho em `~/.config/autostart`. Para a máquina voltar sozinha depois de uma queda de energia, ligue também o login automático do sistema (no Windows: `netplwiz`) e, na BIOS, "ligar ao voltar a energia".
 
-Para mudar depois: menu **Jukebox Pix → Configurações…**. Ao salvar, o aplicativo reinicia com os valores novos. Token em branco mantém o que já estava, e ajustes feitos à mão no `.env` (`PLAYER=vlc`, `HOST`, Telegram etc.) continuam valendo. Se o `.env` estiver inválido, a mesma tela abre mostrando o problema. Nunca distribua seu `.env` com o instalador.
+Para mudar depois: menu **E&A Superações Music → Configurações…**. Ao salvar, o aplicativo reinicia com os valores novos. Token em branco mantém o que já estava, e ajustes feitos à mão no `.env` (`PLAYER=vlc`, `HOST`, Telegram etc.) continuam valendo. Se o `.env` estiver inválido, a mesma tela abre mostrando o problema. Nunca distribua seu `.env` com o instalador.
 
-O modo é escolhido por **`DESKTOP_MODE`**, não por `NODE_ENV` no `.env`: o aplicativo força `NODE_ENV=development` em teste e `NODE_ENV=production` em produção. Para passar de teste a produção, use **Jukebox Pix → Configurações…**, escolha **Atender clientes** e cole o token do Mercado Pago: rede, provedor e player mudam juntos, e a senha e o `ADMIN_SECRET` continuam os mesmos. Não apague o `.env` para trocar de modo.
+O modo é escolhido por **`DESKTOP_MODE`**, não por `NODE_ENV` no `.env`: o aplicativo força `NODE_ENV=development` em teste e `NODE_ENV=production` em produção. Para passar de teste a produção, use **E&A Superações Music → Configurações…**, escolha **Atender clientes** e cole o token do Mercado Pago: rede, provedor e player mudam juntos, e a senha e o `ADMIN_SECRET` continuam os mesmos. Não apague o `.env` para trocar de modo.
 
 Ao abrir, o aplicativo mostra a **tela da jukebox** ("palco neon"):
 
@@ -58,7 +60,7 @@ Com **toque**: toque numa capa para escolher o CD, numa faixa para escolher e de
    busca ao YouTube (quando o dono liga na aba *Internet* do painel): escolha o resultado e aperte TOCAR duas vezes.
 4. A música e a capa são baixadas e a música entra na fila sozinha. Se o download falhar, o crédito volta.
 
-No menu **Jukebox Pix** há **Tela do jukebox**, **Painel administrativo** (outra janela, para não tirar o cliente da tela), **Abrir telão (2º monitor)** (`/telao`), **Configurações…**, **Abrir pasta de dados e logs**, **Editar configuração avançada (.env)**, **Sobre a configuração** e **Sair**. O menu **Exibir** oferece **Recarregar** e **Tela cheia**. Alterações de configuração valem na próxima abertura; feche o aplicativo antes de editar ou migrar dados.
+No menu **E&A Superações Music** há **Tela do jukebox**, **Painel administrativo** (outra janela, para não tirar o cliente da tela), **Abrir telão (2º monitor)** (`/telao`), **Configurações…**, **Abrir pasta de dados e logs**, **Editar configuração avançada (.env)**, **Sobre a configuração** e **Sair**. O menu **Exibir** oferece **Recarregar** e **Tela cheia**. Alterações de configuração valem na próxima abertura; feche o aplicativo antes de editar ou migrar dados.
 
 O servidor só atende o próprio computador (`HOST=127.0.0.1`): de fora entra apenas o aviso (webhook) do Mercado Pago. Para abrir o painel pela rede (no celular do dono, por exemplo), use `ACESSO_REDE=1` e `HOST=0.0.0.0` no `.env`, por sua conta: aí a rede também alcança a tela do jukebox.
 
@@ -78,7 +80,7 @@ O servidor só atende o próprio computador (`HOST=127.0.0.1`): de fora entra ap
 
 ### Dados, atualização e migração
 
-Os dados ficam em `app.getPath('userData')`, com o nome **Jukebox Pix**: normalmente `%APPDATA%\Jukebox Pix` no Windows e `~/.config/Jukebox Pix` no Linux (pode variar com as configurações do sistema). Essa pasta contém `.env`, `database`, `musicas`, `backups` e `logs/desktop.log`. O `.env` inicial é criado com exclusividade (`wx`), sem sobrescrever configuração existente; o aplicativo **não executa seed automaticamente**. O log registra apenas eventos sanitizados, não senhas ou tokens; ainda assim revise-o antes de compartilhar.
+Os dados ficam em `app.getPath('userData')`, com o nome **E&A Superações Music**: normalmente `%APPDATA%\E&A Superações Music` no Windows e `~/.config/E&A Superações Music` no Linux (pode variar com as configurações do sistema). Essa pasta contém `.env`, `database`, `musicas`, `backups` e `logs/desktop.log`. O `.env` inicial é criado com exclusividade (`wx`), sem sobrescrever configuração existente; o aplicativo **não executa seed automaticamente**. O log registra apenas eventos sanitizados, não senhas ou tokens; ainda assim revise-o antes de compartilhar.
 
 Não há **assinatura digital nem atualização automática** configuradas. Para atualizar, feche o aplicativo, faça backup da pasta de dados e instale/baixe a nova versão manualmente, preservando os dados. Não confunda a pasta do instalador com a pasta persistente.
 
@@ -105,7 +107,7 @@ npm run desktop
 | `npm run desktop:pack` | Compila o frontend e gera diretório desempacotado (`--dir --publish never`) |
 | `npm run desktop:dist` | Compila o frontend e gera instaladores (`--publish never`) |
 
-Saídas em `release/`; executáveis desempacotados: `release/win-unpacked/Jukebox Pix.exe` e `release/linux-unpacked/jukebox-pix`. Faça cada build no sistema correspondente: **Windows para Windows, Linux para Linux**, ambos x64; cross-compilation e macOS não fazem parte deste fluxo.
+Saídas em `release/`; executáveis desempacotados: `release/win-unpacked/E&A Superações Music.exe` e `release/linux-unpacked/jukebox-pix`. Faça cada build no sistema correspondente: **Windows para Windows, Linux para Linux**, ambos x64; cross-compilation e macOS não fazem parte deste fluxo.
 
 No Electron 45, instalar o pacote npm não baixa automaticamente o runtime: use `npm run desktop:rebuild` (também executado por `npm run desktop`) antes de abrir ou empacotar. Referências oficiais: [Electron 45 — utilityProcess](https://github.com/electron/electron/blob/v45.0.0/docs/api/utility-process.md), usado para executar o backend separado do renderer, e [documentação do electron-builder](https://www.electron.build/) ([repositório oficial](https://github.com/electron-userland/electron-builder)). Consulte essas fontes via HTTPS; recursos suportados pelas ferramentas, como assinatura e atualização automática, não significam que estejam configurados neste projeto.
 

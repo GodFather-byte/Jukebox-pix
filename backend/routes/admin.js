@@ -10,6 +10,7 @@ import { criarToken, exigirAdmin, limitarLogin, senhaConfere } from '../middlewa
 import * as player from '../player.js';
 import * as backup from '../services/backup.js';
 import { apagarArquivo, capasDir, criarArtista, criarCd, EXT_AUDIO, EXT_IMAGEM, validarPreco } from '../services/biblioteca.js';
+import * as acesso from '../services/acesso.js';
 import * as cartazes from '../services/cartazes.js';
 import { buscar } from '../services/catalogo.js';
 import * as configuracoes from '../services/configuracoes.js';
@@ -486,14 +487,32 @@ router.put('/cartazes/config', (req, res) => {
 });
 
 router.post('/cartazes', enviarCartaz, (req, res) => {
-  if (!req.file) throw new ErroApi(400, 'Escolha a imagem do cartaz.');
   try {
-    const cartaz = cartazes.criar({ ...req.body, arquivoTemporario: req.file.path, nomeOriginal: req.file.originalname });
+    const cartaz = cartazes.criar({ ...req.body, arquivoTemporario: req.file?.path, nomeOriginal: req.file?.originalname });
     emitirTodos('cartazes');
     res.status(201).json(cartaz);
   } finally {
-    apagarArquivo(req.file.path);
+    if (req.file) apagarArquivo(req.file.path);
   }
+});
+
+// "Mostrar agora": a propaganda entra na TV na hora, sem esperar o intervalo.
+router.post('/cartazes/:id/mostrar', (req, res) => {
+  const cartaz = cartazes.obterParaTela(req.params.id);
+  emitirTodos('anuncio', cartaz);
+  res.json({ sucesso: true, telas: telasConectadas() });
+});
+
+// ---------- TV + celular ----------
+
+router.get('/celular', async (req, res) => {
+  res.json({ ...(await acesso.paraPainel()), nomes_na_tv: configuracoes.nomesNaTv(), telas: telasConectadas() });
+});
+
+router.put('/celular', (req, res) => {
+  if (req.body?.nomes_na_tv !== undefined) configuracoes.salvarNomesNaTv(Boolean(req.body.nomes_na_tv));
+  emitirTodos('fila');
+  res.json({ nomes_na_tv: configuracoes.nomesNaTv() });
 });
 
 router.put('/cartazes/:id', (req, res) => {

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, baixar, buscarArquivo } from '../api.js';
+import Acesso from './admin/Acesso.jsx';
 import Alertas from './admin/Alertas.jsx';
 import AoVivo from './admin/AoVivo.jsx';
 import Biblioteca from './admin/Biblioteca.jsx';
 import Cadastros from './admin/Cadastros.jsx';
 import Console from './admin/Console.jsx';
 import Cortesia from './admin/Cortesia.jsx';
+import Anuncios from './admin/Anuncios.jsx';
 import Divulgacao from './admin/Divulgacao.jsx';
 import Importar from './admin/Importar.jsx';
 import Internet from './admin/Internet.jsx';
@@ -26,6 +28,8 @@ const gravarToken = (t) => { try { t ? sessionStorage.setItem(CHAVE, t) : sessio
 
 const ABAS = [
   ['resumo', '📊 Resumo'],
+  ['propaganda', '📺 Propaganda'],
+  ['acesso', '📱 QR e TV'],
   ['relatorio', '📈 Relatório'],
   ['player', '▶ Player'],
   ['console', '🎛 Console'],
@@ -37,7 +41,7 @@ const ABAS = [
   ['cortesia', '🎁 Cortesia'],
   ['vales', '🎟 Vales'],
   ['regras', '⚙ Regras'],
-  ['divulgacao', '📢 Divulgação'],
+  ['divulgacao', '🔔 Vinhetas'],
   ['sugestoes', '💡 Sugestões'],
   ['alertas', '📲 Alertas'],
   ['sistema', '🖥 Sistema'],
@@ -59,7 +63,8 @@ function Login({ aoEntrar }) {
 
   return (
     <form className="admin-login card" onSubmit={entrar}>
-      <h1>🔒 Admin</h1>
+      <img className="admin-login-logo" src="/logo.webp" alt="E&A Superações" />
+      <h1>🔒 Painel</h1>
       <input className="campo" type="password" placeholder="Senha" autoFocus value={senha} onChange={(e) => setSenha(e.target.value)} />
       {erro && <p className="aviso aviso-erro">{erro}</p>}
       <button className="btn btn-grande" disabled={!senha}>ENTRAR</button>
@@ -119,10 +124,10 @@ export default function AdminPanel() {
   return (
     <main className="admin">
       <header className="admin-topo">
-        <h1>🎵 Admin</h1>
+        <h1 className="admin-marca"><img src="/logo-p.webp" alt="" /> E&amp;A Superações Music</h1>
         <div>
-          <Link to="/tela" className="btn btn-fantasma btn-pequeno">Monitor</Link>
-          <Link to="/" className="btn btn-fantasma btn-pequeno">App</Link>
+          <Link to="/telao" className="btn btn-fantasma btn-pequeno">TV</Link>
+          <Link to="/" className="btn btn-fantasma btn-pequeno">Máquina</Link>
           <button className="btn btn-fantasma btn-pequeno" onClick={sair}>Sair</button>
         </div>
       </header>
@@ -150,6 +155,8 @@ export default function AdminPanel() {
 
       <section className="admin-conteudo">
         {aba === 'resumo' && <Resumo chamar={chamar} />}
+        {aba === 'propaganda' && <Anuncios chamar={chamar} />}
+        {aba === 'acesso' && <Acesso chamar={chamar} />}
         {aba === 'relatorio' && <Relatorio chamar={chamar} baixarArquivo={baixarArquivo} />}
         {aba === 'player' && <PlayerAdmin chamar={chamar} versao={versao} />}
         {aba === 'console' && <Console chamar={chamar} />}

@@ -1,4 +1,4 @@
-# 🎵 Jukebox Pix — guia das funcionalidades novas
+# 🎵 E&A Superações Music — guia das funcionalidades novas
 
 Este guia explica, em linguagem simples, as **8 melhorias** da rodada e, depois, as **músicas da internet** (seção 9, que você autorizou em seguida): o que cada uma faz, como usar no painel, como ela mexe no dinheiro, o que foi testado e o que ainda depende de você. Dá para ler em partes; cada seção funciona sozinha.
 

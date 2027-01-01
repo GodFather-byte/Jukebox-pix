@@ -37,23 +37,24 @@ export async function iniciar({ valor, sessionId, metodo = 'pix', tipoCartao = '
     throw new ErroApi(400, `Informe um valor inteiro entre R$ ${config.valorMin} e R$ ${config.valorMax}.`);
   }
 
-  // Limite da máquina por tempo (ex.: R$ 100 a cada 30 min): quem bebeu demais não fica pagando sem parar.
+  let sessao = sessionId ? obterSessao(sessionId) : null;
+  if (sessionId && !sessao) throw new ErroApi(404, 'Sessão não encontrada');
+  sessao ??= criarSessao();
+
+  // Limite por tempo (ex.: R$ 100 a cada 30 min): quem bebeu demais não fica pagando sem parar. Vale por sessão:
+  // a máquina (que tem uma só) ou cada celular, para um cliente não travar as compras dos outros.
   // Conta só o que foi pago de fato (QR abandonado não trava ninguém), por Pix ou cartão.
   const limite30 = configuracoes.lerRegras().limite_30min;
   if (limite30 > 0) {
     const desde = new Date(Date.now() - 30 * 60_000).toISOString();
     const { total } = db.prepare(`
       SELECT COALESCE(SUM(valor), 0) AS total FROM pagamentos
-       WHERE metodo IN ('pix', 'cartao') AND status = 'confirmado' AND confirmado_em >= ?
-    `).get(desde);
+       WHERE session_id = ? AND metodo IN ('pix', 'cartao') AND status = 'confirmado' AND confirmado_em >= ?
+    `).get(sessao.id, desde);
     if (total + valor > limite30) {
-      throw new ErroApi(429, `Limite de R$ ${limite30} a cada 30 minutos nesta máquina. Tente de novo mais tarde ou use dinheiro.`, 'LIMITE_PERIODO');
+      throw new ErroApi(429, `Limite de R$ ${limite30} a cada 30 minutos. Tente de novo mais tarde.`, 'LIMITE_PERIODO');
     }
   }
-
-  let sessao = sessionId ? obterSessao(sessionId) : null;
-  if (sessionId && !sessao) throw new ErroApi(404, 'Sessão não encontrada');
-  sessao ??= criarSessao();
 
   const { pendentes } = db.prepare(
     "SELECT COUNT(*) AS pendentes FROM pagamentos WHERE session_id = ? AND status = 'pendente' AND expira_em > ?",

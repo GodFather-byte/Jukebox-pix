@@ -37,7 +37,10 @@ const PADROES = {
   vinhetas_ativo: '0', // toca uma vinheta de áudio de tempos em tempos
   vinhetas_a_cada: '5', // a cada quantas músicas
   cartazes_ativo: '0', // cartazes girando no monitor
-  cartazes_intervalo: '90', // segundos entre um cartaz e o próximo
+  cartazes_intervalo: '300', // segundos entre uma propaganda e a próxima (5 minutos)
+  cartazes_por_vez: '1', // quantas propagandas seguidas em cada intervalo
+  nomes_na_tv: '1', // mostra na TV o nome, a dedicatória e o ranking de quem pediu
+  perfil_tv: '', // quando os ajustes de fábrica da TV + celular foram aplicados (ISO)
   normalizacao: '{"ativa":false,"alvo":null}', // volume parelho; alvo null = automático (mediana do acervo)
   alertas: '{"player":true,"pix":true,"disco":true,"backup":true,"inicio":false,"youtube":true,"credito":true}', // avisos no Telegram
   fechamento: '{"ativo":false,"hora":"06:00","boate":false}', // fechamento diário no Telegram
@@ -258,14 +261,43 @@ export function salvarVinhetas({ ativo, a_cada: aCada } = {}) {
   return lerVinhetas();
 }
 
-export const lerCartazes = () => ({ ativo: lerBool('cartazes_ativo'), intervalo: lerInt('cartazes_intervalo') || 90 });
+export const lerCartazes = () => ({ ativo: lerBool('cartazes_ativo'), intervalo: lerInt('cartazes_intervalo') || 300, por_vez: lerInt('cartazes_por_vez') || 1 });
 
-export function salvarCartazes({ ativo, intervalo } = {}) {
+export function salvarCartazes({ ativo, intervalo, por_vez: porVez } = {}) {
   const novos = {};
   if (ativo !== undefined) novos.cartazes_ativo = ativo ? '1' : '0';
-  if (intervalo !== undefined) novos.cartazes_intervalo = inteiroEntre(intervalo, 20, 900, 'Segundos entre os cartazes');
+  if (intervalo !== undefined) novos.cartazes_intervalo = inteiroEntre(intervalo, 20, 3600, 'Segundos entre as propagandas');
+  if (porVez !== undefined) novos.cartazes_por_vez = inteiroEntre(porVez, 1, 5, 'Propagandas por vez');
   gravarVarios(novos);
   return lerCartazes();
+}
+
+// ---------- TV + celular ----------
+
+export const nomesNaTv = () => lerBool('nomes_na_tv');
+export const salvarNomesNaTv = (ativo) => { gravar('nomes_na_tv', ativo ? '1' : '0'); return nomesNaTv(); };
+
+const PALAVROES = 'porra, caralho, puta, puto, viado, bicha, cu, buceta, xota, xoxota, piroca, pica, rola, pau no cu, foder, foda, foda-se, fdp, filho da puta, vagabunda, arrombado, corno, macaco, nazista, cacete, merda, bosta, punheta, boquete, piranha, estupro';
+
+// Ajustes de fábrica da TV + celular. Roda uma vez e nunca troca o que o dono já tinha escolhido:
+// quem usa só a máquina de botões (CELULAR_ACESSO=desligado) não muda em nada.
+export function aplicarPerfilTv() {
+  if (ler('perfil_tv')) return false;
+  const inicial = {
+    prioridade_ativa: '1',
+    bonus_ativo: '1',
+    bonus_faixas: '[{"valor":10,"bonus":1},{"valor":20,"bonus":3},{"valor":50,"bonus":10}]',
+    recados_ativo: '1',
+    recados_bloqueadas: PALAVROES,
+    cartazes_ativo: '1',
+    bloquear_repeticao_min: '30',
+  };
+  const inserir = db.prepare('INSERT OR IGNORE INTO configuracoes (chave, valor) VALUES (?, ?)');
+  db.transaction(() => {
+    for (const [chave, valor] of Object.entries(inicial)) inserir.run(chave, valor);
+    gravar('perfil_tv', new Date().toISOString());
+  })();
+  return true;
 }
 
 // ---------- Volume parelho ----------

@@ -11,6 +11,9 @@ import { iniciarBackups } from './crons/backup.js';
 import { iniciarManutencao } from './crons/manutencao.js';
 import { iniciarVigia } from './crons/vigia.js';
 import { urlDoApp } from './rede.js';
+import { criarAppDoCliente, rotasDoCliente } from './cliente.js';
+import { ativo as celularAtivo, encerrarAcesso, iniciarAcesso } from './services/acesso.js';
+import { aplicarPerfilTv } from './services/configuracoes.js';
 import { capasDir } from './services/biblioteca.js';
 import { cartazesDir } from './services/cartazes.js';
 import { encerrarNoteiro, iniciarNoteiro } from './services/noteiro.js';
@@ -31,6 +34,7 @@ import quiosqueRoutes from './routes/quiosque.js';
 import recadosRoutes from './routes/recados.js';
 import sessoesRoutes from './routes/sessoes.js';
 import sugestoesRoutes from './routes/sugestoes.js';
+import telaoRoutes from './routes/telao.js';
 import valesRoutes from './routes/vales.js';
 import youtubeRoutes from './routes/youtube.js';
 
@@ -47,7 +51,8 @@ app.use((req, res, next) => {
   });
   next();
 });
-// O cliente escolhe e paga só no jukebox: de fora deste computador entra apenas o aviso do Mercado Pago
+// Este servidor (máquina, TV e painel) só atende o próprio computador. O celular do cliente entra por outra porta,
+// com outro aplicativo (cliente.js). De fora, aqui, entra apenas o aviso do Mercado Pago
 // (que de todo jeito só diz "consulte o pagamento X"). ACESSO_REDE=1 libera a rede de novo.
 // Túnel ou proxy (cloudflared, Nginx) conectam pelo 127.0.0.1, mas trazem o cabeçalho de encaminhamento: não contam como local.
 const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -62,6 +67,7 @@ app.get('/healthz', (req, res) => {
   db.prepare('SELECT 1').get();
   res.json({ ok: true });
 });
+app.use('/api/cliente', rotasDoCliente); // a mesma página do celular, para testar neste computador (/celular)
 app.use(express.json({ limit: '100kb' }));
 
 app.use('/api/categorias', categoriasRoutes);
@@ -77,6 +83,7 @@ app.use('/api/recados', recadosRoutes);
 app.use('/api/vales', valesRoutes);
 app.use('/api/cartazes', cartazesRoutes);
 app.use('/api/youtube', youtubeRoutes);
+app.use('/api/telao', telaoRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', infoRoutes);
 app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada' }));
@@ -87,6 +94,7 @@ app.use('/cartazes', express.static(cartazesDir, { maxAge: '1d' }));
 
 const indexHtml = path.join(config.frontendDist, 'index.html');
 if (fs.existsSync(indexHtml)) {
+  app.get('/celular', (req, res) => res.sendFile(path.join(config.frontendDist, 'celular.html')));
   app.use(express.static(config.frontendDist));
   app.use((req, res, next) => {
     if (req.method !== 'GET') return next();
@@ -96,7 +104,7 @@ if (fs.existsSync(indexHtml)) {
   console.warn('[server] frontend/dist não encontrado: rode "npm run build" (ou "npm --prefix frontend run dev" em desenvolvimento).');
 }
 
-app.use((erro, req, res, next) => {
+const tratarErro = (erro, req, res, next) => {
   if (erro instanceof ErroApi) return res.status(erro.status).json({ erro: erro.message, codigo: erro.codigo });
   if (erro?.name === 'MulterError') {
     const motivos = { LIMIT_FILE_SIZE: 'o arquivo é grande demais', LIMIT_FILE_COUNT: 'arquivos demais', LIMIT_UNEXPECTED_FILE: 'arquivo inesperado' };
@@ -105,7 +113,20 @@ app.use((erro, req, res, next) => {
   if (erro?.type === 'entity.parse.failed') return res.status(400).json({ erro: 'JSON inválido' });
   console.error(erro);
   res.status(500).json({ erro: 'Erro interno do servidor' });
-});
+};
+app.use(tratarErro);
+
+let servidorCliente = null;
+// Com túnel a porta do cliente só escuta neste computador (quem entra é o cloudflared); no Wi-Fi da casa, na rede.
+function abrirPortaDoCliente() {
+  if (!celularAtivo()) return;
+  aplicarPerfilTv();
+  servidorCliente = criarAppDoCliente(tratarErro).listen(config.celular.porta, config.celular.modo === 'rede' ? '0.0.0.0' : '127.0.0.1', (erro) => {
+    if (erro) return console.error(`[celular] a porta ${config.celular.porta} está ocupada: os celulares não vão entrar. Troque CELULAR_PORTA no .env.`);
+    iniciarAcesso();
+  });
+  registrarConexoes(servidorCliente);
+}
 
 let encerrando = false;
 const conexoes = new Set();
@@ -125,6 +146,7 @@ export const servidor = app.listen(config.porta, config.host, (erro) => {
     iniciarNoteiro();
     iniciarSobDemanda();
     iniciarVigia();
+    abrirPortaDoCliente();
     agendarAnalise();
   } catch (erro) {
     if (!process.parentPort) console.error(erro);
@@ -139,11 +161,14 @@ export const servidor = app.listen(config.porta, config.host, (erro) => {
   console.log(`   Admin:               http://localhost:${config.porta}/admin`);
   console.log(`   Pagamento: ${config.pagamento.provedor}${config.pagamento.provedor === 'mock' ? ' (MODO DE TESTE, créditos grátis)' : ''} | Player: ${backendPlayer}\n`);
 });
-servidor.on('connection', (socket) => {
-  conexoes.add(socket);
-  socket.once('close', () => conexoes.delete(socket));
-  if (encerrando) socket.destroy();
-});
+function registrarConexoes(alvo) {
+  alvo.on('connection', (socket) => {
+    conexoes.add(socket);
+    socket.once('close', () => conexoes.delete(socket));
+    if (encerrando) socket.destroy();
+  });
+}
+registrarConexoes(servidor);
 servidor.on('error', (erro) => {
   if (!process.parentPort) console.error(erro);
   notificar({ type: 'startup-error', code: erro.code === 'EADDRINUSE' ? 'EADDRINUSE' : 'STARTUP_FAILED' });
@@ -170,6 +195,8 @@ export function encerrar(codigo = 0) {
   const limite = setTimeout(finalizar, 3000);
   player.parar();
   encerrarNoteiro();
+  encerrarAcesso();
+  servidorCliente?.close();
   youtube.encerrarTudo();
   encerrarVolume();
   encerrarEventos();

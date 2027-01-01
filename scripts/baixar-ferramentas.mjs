@@ -1,8 +1,9 @@
 // Baixa as ferramentas que vão dentro do instalador (pasta ferramentas/<win|linux>), para o dono instalar e já tocar:
 //   Windows: mpv (player), ffmpeg (volume parelho) e yt-dlp (músicas da internet).
+//   Os dois: cloudflared (leva o celular do cliente até o computador pela internet).
 //   Linux:   ffmpeg e yt-dlp. O mpv vem do sistema: o pacote .deb já depende dele.
 // Uso: node scripts/baixar-ferramentas.mjs [win|linux]  (padrão: o sistema atual)
-// Roda no CI antes do electron-builder. yt-dlp e ffmpeg são conferidos pelo SHA-256 publicado junto.
+// Roda no CI antes do electron-builder. yt-dlp, ffmpeg e cloudflared são conferidos pelo SHA-256 publicado junto.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -21,6 +22,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'jukebox-ferramentas-'));
 
 const YTDLP = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download';
 const FFMPEG = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest';
+const CLOUDFLARED_API = 'https://api.github.com/repos/cloudflare/cloudflared/releases/latest';
 const MPV_API = 'https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest';
 
 async function baixar(url, arquivo, cabecalhos = {}) {
@@ -89,10 +91,27 @@ async function ffmpeg() {
   console.log('ffmpeg ok');
 }
 
-async function mpv() {
+async function ultimaRelease(api) {
   const cabecalhos = { Accept: 'application/vnd.github+json' };
   if (process.env.GITHUB_TOKEN) cabecalhos.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const release = JSON.parse((await baixar(MPV_API, null, cabecalhos)).toString('utf8'));
+  return JSON.parse((await baixar(api, null, cabecalhos)).toString('utf8'));
+}
+
+async function cloudflared() {
+  const nome = alvo === 'win' ? 'cloudflared-windows-amd64.exe' : 'cloudflared-linux-amd64';
+  const pacote = ((await ultimaRelease(CLOUDFLARED_API)).assets || []).find((a) => a.name === nome);
+  if (!pacote) throw new Error(`${nome} não encontrado na última release`);
+  const esperado = /^sha256:([0-9a-f]{64})$/.exec(pacote.digest ?? '')?.[1];
+  if (!esperado) throw new Error(`SHA-256 de ${nome} não publicado`);
+  const final = path.join(destino, alvo === 'win' ? 'cloudflared.exe' : 'cloudflared');
+  const obtido = crypto.createHash('sha256').update(await baixar(pacote.browser_download_url, final)).digest('hex');
+  if (obtido !== esperado) throw new Error(`SHA-256 de ${nome} não confere (baixado ${obtido}, esperado ${esperado})`);
+  fs.chmodSync(final, 0o755);
+  console.log('cloudflared ok');
+}
+
+async function mpv() {
+  const release = await ultimaRelease(MPV_API);
   // Build x86_64 comum (a "v3" exige processador mais novo; o notebook da casa pode ser antigo).
   const pacote = (release.assets || []).find((a) => /^mpv-x86_64-\d{8}-git-[0-9a-f]+\.7z$/.test(a.name));
   if (!pacote) throw new Error('Pacote do mpv para Windows x86_64 não encontrado na última release');
@@ -109,11 +128,13 @@ try {
   fs.mkdirSync(destino, { recursive: true });
   await ytdlp();
   await ffmpeg();
+  await cloudflared();
   if (alvo === 'win') await mpv();
   fs.writeFileSync(path.join(destino, 'LEIA-ME.txt'), [
-    'Ferramentas incluídas no Jukebox Pix, sem modificação:',
+    'Ferramentas incluídas no E&A Superações Music, sem modificação:',
     '- yt-dlp (Unlicense): https://github.com/yt-dlp/yt-dlp',
     '- ffmpeg (LGPL, build BtbN): https://github.com/BtbN/FFmpeg-Builds (código-fonte: https://ffmpeg.org)',
+    '- cloudflared (Apache-2.0): https://github.com/cloudflare/cloudflared',
     ...(alvo === 'win' ? ['- mpv (GPL/LGPL, build shinchiro): https://github.com/shinchiro/mpv-winbuild-cmake (código-fonte: https://mpv.io)'] : []),
     '',
   ].join('\n'));

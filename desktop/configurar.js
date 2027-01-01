@@ -1,4 +1,4 @@
-// Tela de configuração (primeiro uso e menu Jukebox Pix → Configurações). Fala com o aplicativo só por window.jukebox.
+// Tela de configuração (primeiro uso e menu E&A Superações Music → Configurações). Fala com o aplicativo só por window.jukebox.
 const $ = (id) => document.getElementById(id);
 let dados;
 
@@ -45,6 +45,10 @@ function desenharFerramentas() {
   lista.append(situacao.ffmpeg
     ? item('ok', 'ffmpeg', 'Deixa o volume parelho entre as músicas (liga na aba Player do painel).')
     : item('opcional', 'ffmpeg: não encontrado (opcional)', 'Sem ele o volume parelho usa só as tags dos arquivos.'));
+  const tunel = ['rapido', 'fixo'].includes($('celular').value);
+  lista.append(situacao.cloudflared
+    ? item('ok', 'cloudflared', 'Leva o celular do cliente até este computador pela internet, sem mexer no roteador.')
+    : item(tunel ? 'falta' : 'opcional', 'cloudflared: não encontrado', 'Necessário para o cliente pedir pelo 4G. Vem no instalador; senão, instale o cloudflared da Cloudflare.'));
   lista.append(situacao.ytdlp
     ? item('ok', 'yt-dlp', 'Permite músicas pedidas da internet (liga na aba Internet do painel).')
     : item('opcional', 'yt-dlp: não encontrado (opcional)', 'Sem ele o cliente só escolhe músicas do acervo.'));
@@ -94,11 +98,25 @@ async function procurarPortas() {
   if (!portas.length) mostrarAviso($('erro'), 'Nenhuma porta serial encontrada. Confira o cabo USB da placa do noteiro.', 'alerta');
 }
 
+const AJUDA_CELULAR = {
+  rapido: 'Funciona no 4G do cliente, sem conta nem domínio. O endereço muda toda vez que o programa abre, e a Cloudflare não garante esse serviço.',
+  fixo: 'Funciona no 4G do cliente e o QR nunca muda: pode imprimir para as mesas.',
+  rede: 'O cliente precisa entrar no mesmo Wi-Fi deste computador.',
+  desligado: 'O cliente só pede na tela da máquina. A TV não mostra QR code.',
+};
+function atualizarCelular() {
+  const escolha = $('celular').value;
+  $('celular-ajuda').textContent = AJUDA_CELULAR[escolha] ?? '';
+  $('celular-fixo').hidden = escolha !== 'fixo';
+  $('destino-tunel').textContent = `http://localhost:${Number($('porta').value) + 1}`;
+  desenharFerramentas();
+}
+
 function atualizarModo() {
   const producao = modo() === 'producao';
   $('secao-pix').hidden = !producao;
-  $('titulo-noteiro').textContent = `${producao ? 4 : 3}. Noteiro (dinheiro)`;
-  $('titulo-ferramentas').textContent = `${producao ? 5 : 4}. Som e ferramentas`;
+  $('titulo-noteiro').textContent = `${producao ? 5 : 4}. Noteiro (dinheiro)`;
+  $('titulo-ferramentas').textContent = `${producao ? 6 : 5}. Som e ferramentas`;
   $('salvar').textContent = dados.existe ? 'Salvar e reiniciar' : 'Salvar e abrir';
   desenharFerramentas();
 }
@@ -132,6 +150,10 @@ async function salvar(evento) {
       acervoExterno: $('acervoExterno').value,
       porta: Number($('porta').value),
       iniciarComSistema: $('iniciarComSistema').checked,
+      telaInicial: $('telaInicial').value,
+      celular: $('celular').value,
+      celularUrl: $('celularUrl').value,
+      tokenTunel: $('tokenTunel').value,
     });
     if (!r.ok) mostrarAviso($('erro'), r.erro, 'erro');
   } finally {
@@ -152,10 +174,18 @@ async function iniciar() {
   $('acervoExterno').value = dados.acervoExterno;
   $('tecladoPerfil').value = dados.tecladoPerfil;
   $('iniciarComSistema').checked = dados.iniciarComSistema;
+  $('telaInicial').value = dados.telaInicial;
+  if (dados.celular === 'local') opcao($('celular'), 'local', 'Só neste computador (teste)');
+  $('celular').value = dados.celular;
+  $('celularUrl').value = dados.celularUrl;
+  if (dados.temTokenTunel) $('tokenTunel').placeholder = 'Já preenchido. Deixe em branco para manter.';
   if (dados.temToken) $('token').placeholder = 'Já preenchido. Deixe em branco para manter.';
   if (dados.existe) $('subtitulo').textContent = 'As mudanças valem assim que o jukebox reiniciar.';
   if (dados.erro) mostrarAviso($('erro-inicial'), dados.erro, 'erro');
   atualizarModo();
+  atualizarCelular();
+  $('celular').addEventListener('change', atualizarCelular);
+  $('porta').addEventListener('input', atualizarCelular);
 
   for (const radio of document.querySelectorAll('input[name=modo]')) radio.addEventListener('change', atualizarModo);
   $('gerar').addEventListener('click', () => { $('senha').value = gerarSenha(); });

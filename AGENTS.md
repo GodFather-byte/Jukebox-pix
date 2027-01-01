@@ -1,4 +1,4 @@
-# Jukebox Pix: instruções para agentes
+# E&A Superações Music: instruções para agentes
 
 Fonte única de instruções para qualquer agente (Claude Code, Codex/ChatGPT, Copilot).
 O `CLAUDE.md` só aponta para cá. Mantenha este arquivo curto: estado do trabalho vai em
@@ -33,9 +33,11 @@ SQLite para o Electron; para voltar ao Node, `npm ci`.
 
 - Código, comentários, mensagens e textos da tela em **português**.
 - 1 crédito = R$ 1,00 = 1 música. Valores em reais inteiros.
-- O cliente só usa a **tela da máquina** (`frontend/src/maquina/`): botões físicos chegam como
-  teclas (`teclas.js`) e tudo também funciona por toque. Não há mais tela de celular.
-- O servidor só atende o próprio computador (`backend/server.js`); não abra rotas para a rede.
+- O cliente usa a **tela da máquina** (`frontend/src/maquina/`: botões físicos chegam como teclas, e também toque) ou
+  o **celular** (`frontend/src/celular/`), que entra pelo QR da **TV** (`frontend/src/pages/Telao.jsx`).
+- `backend/server.js` só atende o próprio computador; não abra rotas dele para a rede. O celular entra por **outra
+  porta**, com outro aplicativo: `backend/cliente.js` é o único exposto. Nada de painel, caixa ou noteiro nele.
+- Nome visível: **E&A Superações Music**. A pasta de dados e o `appId` continuam com o nome antigo de propósito.
 - Pagamento: Pix e cartão (Mercado Pago, `backend/services/gateways/`) e notas (noteiro,
   `backend/services/noteiro.js`). Nunca credite sem confirmação do provedor ou da placa.
 - Toda regra nova entra com teste em `tests/`.

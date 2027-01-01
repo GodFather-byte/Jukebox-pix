@@ -18,7 +18,7 @@ export default function Capa({ capa, icone, cor, titulo, className = '', priorid
     );
   }
   return (
-    <div className={`capa capa-vazia ${className}`} style={{ '--cor': cor || '#FF1493' }} aria-hidden="true">
+    <div className={`capa capa-vazia ${className}`} style={{ '--cor': cor || '#FF3B2F' }} aria-hidden="true">
       <span>{icone || '🎵'}</span>
     </div>
   );

@@ -1,4 +1,4 @@
-# Noteiro (dinheiro) no Jukebox Pix
+# Noteiro (dinheiro) no E&A Superações Music
 
 O jukebox aceita notas por um **noteiro ligado numa placa USB**. A placa conversa com o computador pela porta serial
 (COM3, COM4… no Windows; `/dev/ttyUSB0` ou `/dev/ttyACM0` no Linux) e avisa cada nota que entrou. O crédito aparece
@@ -6,7 +6,7 @@ na tela na hora, com o bônus do horário se houver, e entra no relatório como 
 
 ## Como configurar
 
-1. Ligue a placa na USB e abra **Jukebox Pix → Configurações…**.
+1. Ligue a placa na USB e abra **E&A Superações Music → Configurações…**.
 2. Em **Noteiro (dinheiro)**, toque em **Procurar** e escolha a porta da placa.
 3. Salve. O jukebox reinicia e passa a escutar a placa. Se o cabo soltar, ele tenta reconectar sozinho a cada 10 s.
 
@@ -25,7 +25,7 @@ Nas jukeboxes JukeLinux os botões, o noteiro, o moedeiro e a chave de créditos
 um teclado: cada pulso de crédito vira a tecla **U**. Na tela de configuração escolha **Placa de botões da máquina →
 JukeLinux**. Isso grava `TECLADO_PERFIL=jukelinux` e `NOTEIRO=teclado` no `.env`:
 
-| Botão da máquina | Tecla | No Jukebox Pix |
+| Botão da máquina | Tecla | No E&A Superações Music |
 |---|---|---|
 | Crédito (noteiro, moedeiro, chave) | U | +R$ 1 por pulso (`NOTEIRO_REAIS_POR_PULSO`) |
 | CD+ / CD- | ↑ / ↓ | Próximo / anterior CD |
@@ -58,7 +58,7 @@ manda N pulsos numa saída (configure no noteiro, por exemplo 1 pulso por real).
 interrupção e mande um `P` por pulso:
 
 ```cpp
-// Jukebox Pix: lê os pulsos do noteiro e manda "P" pela USB a cada pulso.
+// E&A Superações Music: lê os pulsos do noteiro e manda "P" pela USB a cada pulso.
 // Saída de pulso do noteiro (coletor aberto) -> pino 2; GND do noteiro -> GND do Arduino.
 const byte PINO_PULSO = 2;
 volatile unsigned int pulsos = 0;

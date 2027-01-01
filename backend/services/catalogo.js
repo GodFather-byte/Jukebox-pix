@@ -105,6 +105,11 @@ export function musicasDoCd(cdId) {
   return comPreco(db.prepare(`${MUSICA_SELECT} WHERE m.cd_id = ? AND m.oculta = 0 ORDER BY m.rowid`).all(cdId));
 }
 
+// Todas as músicas do artista de uma vez (no celular ninguém quer abrir CD por CD).
+export function musicasDoArtista(artistaId) {
+  return comPreco(db.prepare(`${MUSICA_SELECT} WHERE a.id = ? AND ${VISIVEL} ORDER BY m.vezes_tocada DESC, m.titulo LIMIT 300`).all(artistaId));
+}
+
 export function obterMusica(id) {
   return comPreco(db.prepare(`${MUSICA_SELECT} WHERE m.id = ?`).get(id));
 }

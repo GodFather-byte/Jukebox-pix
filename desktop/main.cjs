@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, dialog, powerSaveBlocker, screen, shell, utilityProcess } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -7,7 +7,9 @@ const { ferramentasEmbutidas, situacaoFerramentas } = require('./ferramentas.cjs
 const { abrirConfiguracao } = require('./configuracao.cjs');
 const { aplicarInicioAutomatico } = require('./inicio-automatico.cjs');
 
-app.setName('Jukebox Pix');
+app.setName('E&A Superações Music');
+// A pasta de dados continua com o nome antigo: trocar faria quem já usa perder senha, músicas e histórico.
+app.setPath('userData', path.join(app.getPath('appData'), 'Jukebox Pix'));
 const smoke = process.argv.includes('--desktop-smoke-test');
 const dataArg = process.argv.find((arg) => arg.startsWith('--desktop-data-dir='));
 if (smoke && dataArg) {
@@ -56,10 +58,10 @@ function fail(code) {
   exitCode = 1;
   log(code === 'EADDRINUSE' ? 'PORTA_OCUPADA' : 'FALHA_BACKEND');
   smokeResult({ ok: false, code });
-  if (!smoke) dialog.showErrorBox('Não foi possível iniciar o Jukebox Pix',
+  if (!smoke) dialog.showErrorBox('Não foi possível iniciar o E&A Superações Music',
     code === 'EADDRINUSE'
-      ? 'A porta configurada já está em uso. Feche o outro programa ou troque a porta em Jukebox Pix → Configurações (Avançado). Nenhum servidor existente foi aberto.'
-      : 'O servidor não iniciou ou parou inesperadamente. Confira a configuração (menu Jukebox Pix → Configurações), o player (mpv/VLC) e a pasta de dados. Nenhuma credencial foi registrada no log.');
+      ? 'A porta configurada já está em uso. Feche o outro programa ou troque a porta em E&A Superações Music → Configurações (Avançado). Nenhum servidor existente foi aberto.'
+      : 'O servidor não iniciou ou parou inesperadamente. Confira a configuração (menu E&A Superações Music → Configurações), o player (mpv/VLC) e a pasta de dados. Nenhuma credencial foi registrada no log.');
   app.quit();
 }
 
@@ -91,26 +93,39 @@ function windowFor(url, title) {
   return win;
 }
 
+const tituloDe = (settings) => (settings.test ? 'E&A Superações Music — MODO DE TESTE LOCAL' : 'E&A Superações Music');
+
+// Abre a TV no monitor externo, se houver; senão, neste mesmo.
+function janelaDaTv(origin, settings) {
+  const win = windowFor(`${origin}/telao`, tituloDe(settings));
+  const principal = screen.getPrimaryDisplay();
+  const externo = screen.getAllDisplays().find((d) => d.id !== principal.id);
+  if (externo) win.setBounds(externo.bounds);
+  win.setFullScreen(true);
+  return win;
+}
+
 function installMenu(origin, info, settings) {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Jukebox Pix', submenu: [
-      { label: 'Tela do jukebox', click: () => {
+    { label: 'E&&A Superações Music', submenu: [
+      { label: 'Tela da máquina (botões e toque)', click: () => {
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.loadURL(`${origin}/tela`);
           if (mainWindow.isMinimized()) mainWindow.restore();
           mainWindow.show();
           mainWindow.focus();
-        } else mainWindow = windowFor(`${origin}/tela`, settings.test ? 'Jukebox Pix — MODO DE TESTE LOCAL' : 'Jukebox Pix');
+        } else mainWindow = windowFor(`${origin}/tela`, tituloDe(settings));
       } },
-      { label: 'Painel administrativo', click: () => windowFor(`${origin}/admin`, 'Jukebox Pix — Administração') },
-      { label: 'Abrir telão (2º monitor)', click: () => windowFor(`${origin}/telao`, 'Jukebox Pix — Telão') },
+      { label: 'Painel administrativo', accelerator: 'CmdOrCtrl+Shift+A', click: () => windowFor(`${origin}/admin`, 'E&A Superações Music — Administração') },
+      { label: 'Abrir a TV em tela cheia', accelerator: 'CmdOrCtrl+Shift+T', click: () => janelaDaTv(origin, settings) },
+      { label: 'Ver a página do celular', click: () => windowFor(`${origin}/celular`, 'E&A Superações Music — Celular') },
       { type: 'separator' },
       { label: 'Configurações…', click: configurarEReiniciar },
       { label: 'Abrir pasta de dados e logs', click: () => shell.openPath(dataDir) },
       { label: 'Editar configuração avançada (.env)', click: () => shell.openPath(path.join(dataDir, '.env')) },
       { label: 'Sobre a configuração', click: () => dialog.showMessageBox({
         type: 'info', message: 'Feche o aplicativo antes de editar ou migrar dados.',
-        detail: `Player: ${info.player}${info.player === 'sim' ? ' (SIMULADO, sem som)' : ''}\n\nDados e configuração:\n${dataDir}\n\nSenha, Pix e porta mudam em Jukebox Pix → Configurações. O resto fica no arquivo .env, que vale na próxima abertura. Nunca compartilhe esse arquivo.`,
+        detail: `Player: ${info.player}${info.player === 'sim' ? ' (SIMULADO, sem som)' : ''}\n\nDados e configuração:\n${dataDir}\n\nSenha, Pix e porta mudam em E&A Superações Music → Configurações. O resto fica no arquivo .env, que vale na próxima abertura. Nunca compartilhe esse arquivo.`,
       }) },
       { type: 'separator' }, { label: 'Sair', click: () => app.quit() },
     ] },
@@ -150,15 +165,15 @@ async function run() {
   if (!settings.test && !smoke && !situacaoFerramentas(settings.env).player) {
     await dialog.showMessageBox({ type: 'warning', message: 'Falta o player de áudio',
       detail: process.platform === 'win32'
-        ? 'Nenhum mpv ou VLC foi encontrado. Instale o VLC (videolan.org) e abra o Jukebox Pix de novo.'
-        : 'Nenhum mpv ou VLC foi encontrado. Instale com "sudo apt install mpv" e abra o Jukebox Pix de novo.' });
+        ? 'Nenhum mpv ou VLC foi encontrado. Instale o VLC (videolan.org) e abra o E&A Superações Music de novo.'
+        : 'Nenhum mpv ou VLC foi encontrado. Instale com "sudo apt install mpv" e abra o E&A Superações Music de novo.' });
     return app.quit();
   }
   // Quem acabou de escolher "Só experimentar" na tela não precisa confirmar de novo.
   if (settings.test && !smoke && erroConfig === null) {
     const { response } = await dialog.showMessageBox({
       type: 'warning', message: 'MODO DE TESTE LOCAL',
-      detail: 'Os créditos são grátis. O player pode ser simulado (sem áudio). Os celulares na rede não poderão acessar. Para atender clientes, use Jukebox Pix → Configurações.',
+      detail: 'Os créditos são grátis. O player pode ser simulado (sem áudio). Para atender clientes, use E&A Superações Music → Configurações.',
       buttons: ['Continuar teste local', 'Fechar'], defaultId: 1, cancelId: 1,
     });
     if (response !== 0) return app.quit();
@@ -172,7 +187,7 @@ async function run() {
   }
   log('INICIANDO');
   backend = utilityProcess.fork(path.join(__dirname, 'backend.cjs'), [], {
-    cwd: dataDir, env: settings.env, stdio: 'ignore', serviceName: 'Servidor Jukebox Pix',
+    cwd: dataDir, env: settings.env, stdio: 'ignore', serviceName: 'Servidor E&A Superações Music',
   });
   const heartbeat = setInterval(() => {
     if (!quitting && backend.pid) backend.postMessage({ type: 'heartbeat' });
@@ -210,12 +225,18 @@ async function run() {
       const frontend = await fetch(`${origin}/tela`, { signal: AbortSignal.timeout(10000) });
       if (!frontend.ok || !(await frontend.text()).includes('<div id="raiz">')) throw new Error();
       installMenu(origin, info, settings);
-      mainWindow = windowFor(`${origin}/tela`, settings.test ? 'Jukebox Pix — MODO DE TESTE LOCAL' : 'Jukebox Pix');
+      const tv = settings.telaInicial === 'tv' && !smoke;
+      mainWindow = tv ? janelaDaTv(origin, settings) : windowFor(`${origin}/tela`, tituloDe(settings));
+      // TV no segundo monitor: o painel do dono fica aberto no monitor do computador.
+      if (tv && screen.getAllDisplays().length > 1) windowFor(`${origin}/admin`, 'E&A Superações Music — Administração');
+      if (!smoke) powerSaveBlocker.start('prevent-display-sleep');
       configurando = false;
       // Na boate a tela do jukebox ocupa o monitor todo (F11 ou Exibir → Tela cheia alterna; o menu volta com Alt).
       if (!smoke) {
-        mainWindow.maximize();
-        if (!settings.test) mainWindow.setFullScreen(true);
+        if (!tv) {
+          mainWindow.maximize();
+          if (!settings.test) mainWindow.setFullScreen(true);
+        }
         // Modo aparelho: se a tela travar ou o processo dela morrer, recarrega sozinha.
         mainWindow.webContents.on('render-process-gone', () => {
           log('TELA_RECARREGADA');

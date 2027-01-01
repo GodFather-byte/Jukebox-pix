@@ -3,7 +3,8 @@ import AdminPanel from './pages/AdminPanel.jsx';
 import Telao from './pages/Telao.jsx';
 import Maquina from './maquina/Maquina.jsx';
 
-// O cliente escolhe e paga só na tela da máquina (/). /telao é o segundo monitor do salão; /admin, o painel do dono.
+// /telao é a TV do salão (QR, fila e propagandas); / é a tela da máquina (botões e toque); /admin, o painel do dono.
+// O celular do cliente é outra página (celular.html, em src/celular/), servida em outra porta.
 export default function App() {
   return (
     <Routes>

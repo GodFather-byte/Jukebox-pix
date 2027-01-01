@@ -10,7 +10,7 @@ function atalhoLinux(executavel) {
   return [
     '[Desktop Entry]',
     'Type=Application',
-    'Name=Jukebox Pix',
+    'Name=E&A Superações Music',
     'Comment=Abre o jukebox ao ligar o computador',
     `Exec="${executavel.replace(/"/g, '\\"')}"`,
     'X-GNOME-Autostart-enabled=true',
