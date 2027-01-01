@@ -6,7 +6,7 @@ import * as configuracoes from './configuracoes.js';
 import { creditar, debitar, obterSessao, rotulo } from './sessoes.js';
 
 const ITEM_SELECT = `
-  SELECT f.id, f.session_id, f.posicao, f.status, f.creditos, f.creditos_cortesia, f.prioridade, f.iniciado_em, f.fim_previsto_em,
+  SELECT f.id, f.session_id, f.posicao, f.status, f.creditos, f.creditos_cortesia, f.prioridade, f.dedicada_a, f.iniciado_em, f.fim_previsto_em,
          m.id AS musica_id, m.titulo, m.duracao, m.arquivo, m.lufs, m.pico_db,
          c.titulo AS cd, COALESCE(m.capa, c.capa) AS capa, a.nome AS artista, cat.icone, cat.cor
     FROM fila f
@@ -18,8 +18,8 @@ const ITEM_SELECT = `
 
 const contar = (sql, ...parametros) => db.prepare(sql).get(...parametros).total;
 
-// Todas as regras são checadas ANTES de cobrar: pedido recusado não gasta crédito.
-export const adicionar = db.transaction((sessionId, musicaId, { prioridade = false } = {}) => {
+// Todas as regras são checadas ANTES de cobrar: pedido recusado não gasta crédito (nem gera Pix). Devolve o custo.
+export function conferir(sessionId, musicaId, { prioridade = false } = {}) {
   if (!sessionId || !obterSessao(sessionId)) throw new ErroApi(404, 'Sessão não encontrada');
 
   // Música ou CD ocultos pelo dono não podem mais ser pedidos.
@@ -58,7 +58,12 @@ export const adicionar = db.transaction((sessionId, musicaId, { prioridade = fal
     }
     custo += regras.prioridade.extra;
   }
+  return custo;
+}
 
+export const adicionar = db.transaction((sessionId, musicaId, { prioridade = false, dedicadaA = null } = {}) => {
+  const regras = configuracoes.lerRegras();
+  const custo = conferir(sessionId, musicaId, { prioridade });
   const gasto = debitar(sessionId, custo);
   if (!gasto) {
     throw new ErroApi(402, 'Saldo insuficiente. Adicione créditos para continuar.', 'SALDO_INSUFICIENTE');
@@ -67,9 +72,9 @@ export const adicionar = db.transaction((sessionId, musicaId, { prioridade = fal
   const { proxima } = db.prepare('SELECT COALESCE(MAX(posicao), 0) + 1 AS proxima FROM fila').get();
   const id = novoId();
   db.prepare(`
-    INSERT INTO fila (id, session_id, musica_id, posicao, creditos, creditos_cortesia, prioridade, status, criado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'aguardando', ?)
-  `).run(id, sessionId, musicaId, proxima, custo, gasto.cortesia, prioridade ? 1 : 0, agora());
+    INSERT INTO fila (id, session_id, musica_id, posicao, creditos, creditos_cortesia, prioridade, dedicada_a, status, criado_em)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'aguardando', ?)
+  `).run(id, sessionId, musicaId, proxima, custo, gasto.cortesia, prioridade ? 1 : 0, dedicadaA, agora());
 
   // Sorteio de crédito: só música paga concorre; o prêmio é cortesia (não entra no faturamento).
   const aCada = regras.sorteio.a_cada;
@@ -104,6 +109,7 @@ function paraCliente(item, sessionId, esperaSegundos) {
     fim_previsto_em: item.fim_previsto_em,
     espera_segundos: esperaSegundos,
     quem: rotulo(item.session_id),
+    dedicada_a: configuracoes.nomesNaTv() ? item.dedicada_a : null,
     minha: item.session_id === sessionId,
     automatica: item.session_id === SESSAO_SISTEMA,
     trecho_seg: item.session_id === SESSAO_SISTEMA ? configuracoes.automaticoTrechoSeg() : 0,

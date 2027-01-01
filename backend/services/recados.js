@@ -46,6 +46,18 @@ export function contemPalavraProibida(texto) {
 
 // ---------- Cliente ----------
 
+// Nome e dedicatória do cliente aparecem na TV sem aprovação: só texto curto, sem palavrão e sem link.
+export function nomeParaTv(bruto, limite, rotuloCampo) {
+  const texto = limparTexto(bruto);
+  if (!texto) return null;
+  if (texto.length > limite) throw new ErroApi(400, `${rotuloCampo}: use no máximo ${limite} letras.`);
+  if (!/^[\p{L}\p{M}\p{N}\p{Extended_Pictographic}\uFE0F .,&'!-]+$/u.test(texto) || !/[\p{L}\p{N}]/u.test(texto) || /\d{5}|\w\.\w{2}/.test(texto)) {
+    throw new ErroApi(400, `${rotuloCampo}: use só letras, números e espaços.`);
+  }
+  if (contemPalavraProibida(texto)) throw new ErroApi(422, `${rotuloCampo}: essa palavra a casa não permite.`, 'NOME_PROIBIDO');
+  return texto;
+}
+
 export const enviarNoBanco = db.transaction((sessionId, textoBruto) => {
   const cfg = configuracoes.lerRecados();
   if (!cfg.ativo) throw new ErroApi(403, 'Os recados no telão estão desativados.', 'RECADOS_DESATIVADOS');

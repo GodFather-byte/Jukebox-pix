@@ -18,6 +18,12 @@ const caminho = (nome, padrao) => path.resolve(base, env[nome] || padrao);
 const argumentos = (texto) => [...String(texto ?? '').matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
 const musicasDir = caminho('MUSICAS_DIR', 'musicas');
 
+// Como o celular do cliente chega até aqui (veja docs/TV-E-CELULAR.md):
+//   desligado = só a tela da máquina | rapido = túnel grátis com endereço que muda a cada abertura (para experimentar)
+//   fixo = túnel com domínio próprio | rede = Wi-Fi da casa | local = só este computador (testes)
+export const MODOS_CELULAR = ['desligado', 'rapido', 'fixo', 'rede', 'local'];
+const modoCelular = MODOS_CELULAR.includes(env.CELULAR_ACESSO) ? env.CELULAR_ACESSO : 'desligado';
+
 export const config = {
   producao: env.NODE_ENV === 'production',
   porta: num('PORT', 3000),
@@ -27,7 +33,7 @@ export const config = {
   urlPublica: env.PUBLIC_URL || null,
   // O cliente escolhe e paga só no jukebox. ACESSO_REDE=1 libera de novo o acesso pela rede (painel no celular do dono etc.).
   acessoRede: env.ACESSO_REDE === '1' || env.ACESSO_REDE === 'true',
-  nomeLocal: env.NOME_LOCAL || 'Jukebox',
+  nomeLocal: env.NOME_LOCAL || 'E&A Superações Adega e Tabacaria 2',
 
   raiz,
   dbPath: caminho('DB_PATH', 'database/jukebox.db'),
@@ -48,7 +54,8 @@ export const config = {
 
   // 1 crédito = R$ 1,00. Pix e cartão de R$ 10 a R$ 50 por compra: ninguém (nem quem bebeu demais) põe R$ 500
   // de uma vez. Dinheiro no noteiro não tem limite. Os botões de valor da tela ficam dentro da faixa.
-  valorMin: num('VALOR_MIN', 10),
+  // Com o celular ligado o mínimo cai para R$ 5: cada cliente compra só para si.
+  valorMin: num('VALOR_MIN', modoCelular === 'desligado' ? 10 : 5),
   valorMax: num('VALOR_MAX', 50),
 
   // Minutos sem uso até os créditos vencerem. 0 (padrão) = nunca vencem: o saldo fica na máquina, como numa jukebox de bar.
@@ -59,6 +66,15 @@ export const config = {
   creditosDonoMax: num('CREDITOS_DONO_MAX', 50), // teto do crédito de cortesia (1 vez por dia)
   // Avisa no Telegram se entrar mais que isto (R$) pelo noteiro/moedeiro/chave em 10 minutos. 0 = não avisa.
   creditoAlerta10Min: num('CREDITO_ALERTA_10MIN', 150),
+
+  // Atendimento pelo celular: porta separada que só tem as funções do cliente. Painel e caixa nunca passam por ela.
+  celular: {
+    modo: modoCelular,
+    porta: num('CELULAR_PORTA', num('PORT', 3000) + 1),
+    url: (env.CELULAR_URL || '').trim().replace(/\/+$/, ''), // endereço fixo, ex.: https://musica.exemplo.com.br
+    cloudflared: env.CLOUDFLARED_PATH || 'cloudflared',
+    token: (env.CLOUDFLARED_TOKEN || '').trim(),
+  },
 
   pagamento: {
     provedor: env.PAYMENT_PROVIDER || 'mock',
@@ -124,7 +140,7 @@ export const config = {
 };
 
 // Botões de valor da tela de créditos: os de sempre que cabem na faixa, com o mínimo e o máximo sempre presentes.
-config.valoresPix = [...new Set([config.valorMin, 10, 20, 30, 50, config.valorMax])]
+config.valoresPix = [...new Set([config.valorMin, 5, 10, 20, 30, 50, config.valorMax])]
   .filter((v) => v >= config.valorMin && v <= config.valorMax)
   .sort((a, b) => a - b)
   .slice(0, 6);
@@ -136,5 +152,9 @@ export function validarConfig() {
   if (!(config.valorMin >= 1 && config.valorMax >= config.valorMin)) problemas.push('VALOR_MIN e VALOR_MAX: o mínimo precisa ser pelo menos 1 e não passar do máximo');
   if (config.pagamento.provedor === 'mock') problemas.push('PAYMENT_PROVIDER=mock libera créditos grátis; use um provedor real');
   if (config.admin.senha === 'admin') problemas.push('ADMIN_PASSWORD ainda é a senha padrão');
+  if (config.celular.modo === 'fixo') {
+    if (!/^https:\/\/[^/\s]+$/.test(config.celular.url)) problemas.push('CELULAR_URL: informe o endereço fixo com https:// (ex.: https://musica.seudominio.com.br)');
+    if (!config.celular.token) problemas.push('CLOUDFLARED_TOKEN: cole o token do túnel da Cloudflare');
+  }
   if (problemas.length) throw new Error(`Configuração insegura para produção:\n - ${problemas.join('\n - ')}`);
 }

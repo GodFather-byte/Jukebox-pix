@@ -1,7 +1,7 @@
 # Guia de instalação: do SSD vazio à jukebox atendendo
 
 Este guia é para ler **com calma, na frente da máquina**, enquanto você configura. Ele cobre a troca de uma
-jukebox JukeLinux pelo Jukebox Pix, mas serve para qualquer máquina nova (pule o que falar do HD antigo).
+jukebox JukeLinux pelo E&A Superações Music, mas serve para qualquer máquina nova (pule o que falar do HD antigo).
 
 Tempo total: cerca de **1 hora e meia** na primeira vez. Nas próximas máquinas, uns 30 minutos.
 
@@ -16,7 +16,7 @@ Tempo total: cerca de **1 hora e meia** na primeira vez. Nas próximas máquinas
 2. [Antes de abrir a máquina](#2-antes-de-abrir-a-máquina)
 3. [Instalar o Linux Mint no SSD](#3-instalar-o-linux-mint-no-ssd)
 4. [Deixar o HD da JukeLinux como disco de músicas](#4-deixar-o-hd-da-jukelinux-como-disco-de-músicas)
-5. [Instalar o Jukebox Pix](#5-instalar-o-jukebox-pix)
+5. [Instalar o E&A Superações Music](#5-instalar-o-jukebox-pix)
 6. [A tela de configuração, campo por campo](#6-a-tela-de-configuração-campo-por-campo)
 7. [Mercado Pago: chave Pix e Access Token](#7-mercado-pago-chave-pix-e-access-token)
 8. [Primeiro acesso ao painel e importação das músicas](#8-primeiro-acesso-ao-painel-e-importação-das-músicas)
@@ -51,7 +51,7 @@ Tempo total: cerca de **1 hora e meia** na primeira vez. Nas próximas máquinas
    → escolha um servidor do Brasil. O arquivo termina em `.iso` (cerca de 3 GB).
 4. ☐ **Grave o pendrive** com o **balenaEtcher** (https://etcher.balena.io): *Flash from file* → escolha o `.iso` →
    escolha o pendrive → *Flash*. Espere terminar.
-5. ☐ **Baixe o instalador do Jukebox Pix** (o arquivo `.deb`):
+5. ☐ **Baixe o instalador do E&A Superações Music** (o arquivo `.deb`):
    GitHub → repositório **Jukebox-pix** → aba **Actions** → **Desktop** → clique na execução mais recente da
    `main` com o ✓ verde → lá embaixo, em **Artifacts**, baixe **desktop-linux-x64-deb**. Vem um `.zip`: extraia e
    copie o `.deb` para um **segundo pendrive** (ou para o mesmo, numa pasta, depois de instalar o Linux).
@@ -117,7 +117,7 @@ Failure**, e deixe em **Power On**. Salve com **F10**. Com isso e com o login au
 
 ---
 
-## 5. Instalar o Jukebox Pix
+## 5. Instalar o E&A Superações Music
 
 1. ☐ Coloque o pendrive com o `.deb` e copie o arquivo para a pasta **Downloads**.
 2. ☐ Clique duas vezes no arquivo `.deb`. Abre o instalador de pacotes: clique em **Instalar pacote** e digite a
@@ -125,14 +125,14 @@ Failure**, e deixe em **Power On**. Salve com **F10**. Com isso e com o login au
 
    *Se preferir pelo terminal:* abra o terminal na pasta Downloads e rode
    `sudo apt install ./jukebox-pix_*.deb`.
-3. ☐ Abra o menu e procure **Jukebox Pix**. Na primeira vez, abre a **tela de configuração** (próxima seção).
+3. ☐ Abra o menu e procure **E&A Superações Music**. Na primeira vez, abre a **tela de configuração** (próxima seção).
 
 ---
 
 ## 6. A tela de configuração, campo por campo
 
 Ela abre sozinha no primeiro uso. Depois, para mudar algo: aperte **Alt** (o menu aparece no alto da tela) →
-**Jukebox Pix → Configurações…**. Ao salvar, o aplicativo reinicia com os valores novos.
+**E&A Superações Music → Configurações…**. Ao salvar, o aplicativo reinicia com os valores novos.
 
 ### 1. Modo
 - **Só experimentar:** créditos grátis, sem cobrança e **sem som** (o player é simulado). Use para conhecer o
@@ -164,7 +164,7 @@ Ela abre sozinha no primeiro uso. Depois, para mudar algo: aperte **Alt** (o men
 
 ### Som e ferramentas
 A tela mostra ✓ ou ✗ para o **player (mpv)**, o **ffmpeg** e o **yt-dlp**. No modo Atender clientes o player
-precisa estar ✓. Se aparecer ✗ no player, rode no terminal: `sudo apt install mpv` e abra o Jukebox Pix de novo.
+precisa estar ✓. Se aparecer ✗ no player, rode no terminal: `sudo apt install mpv` e abra o E&A Superações Music de novo.
 
 Clique em **Salvar**. A jukebox abre em tela cheia.
 
@@ -191,7 +191,7 @@ deixe isso no contrato.
 
 ### Limites de cada compra
 Por padrão cada Pix (ou cartão) vai de **R$ 10 a R$ 50**, e os botões da tela de créditos são R$ 10, 20, 30 e 50.
-Para mudar, edite o `.env` (menu **Jukebox Pix → Editar configuração avançada**) e ajuste `VALOR_MIN` e
+Para mudar, edite o `.env` (menu **E&A Superações Music → Editar configuração avançada**) e ajuste `VALOR_MIN` e
 `VALOR_MAX`. Dinheiro no noteiro não tem limite.
 
 ---
@@ -199,7 +199,7 @@ Para mudar, edite o `.env` (menu **Jukebox Pix → Editar configuração avança
 ## 8. Primeiro acesso ao painel e importação das músicas
 
 ### Entrar no painel
-1. ☐ Aperte **Alt** → **Jukebox Pix → Painel administrativo**.
+1. ☐ Aperte **Alt** → **E&A Superações Music → Painel administrativo**.
 2. ☐ Digite a **senha do painel** (a da tela de configuração).
 
 ### Importar o acervo da JukeLinux (sem mover nada do HD)
@@ -221,12 +221,12 @@ Para mudar, edite o `.env` (menu **Jukebox Pix → Editar configuração avança
 > As músicas **tocam direto do HD da JukeLinux**: nada é movido, copiado ou apagado lá. Só a capa (se houver) é
 > copiada. Se o HD for desligado, essas músicas param de tocar até ele voltar.
 >
-> Pastas que só têm clipes (.mpg/.mp4) aparecem como "ignoradas": o Jukebox Pix toca só áudio.
+> Pastas que só têm clipes (.mpg/.mp4) aparecem como "ignoradas": o E&A Superações Music toca só áudio.
 
 Para criar uma categoria que não existe: aba **🏷 Cadastros**.
 
 > **Dica: importe antes de colar o token.** Se o Access Token ainda não estiver à mão, escolha **Só experimentar**
-> na tela de configuração, importe as músicas e teste os botões. Depois volte em **Alt → Jukebox Pix →
+> na tela de configuração, importe as músicas e teste os botões. Depois volte em **Alt → E&A Superações Music →
 > Configurações…**, escolha **Atender clientes** e cole o token: os CDs importados continuam lá.
 
 ---
@@ -235,7 +235,7 @@ Para criar uma categoria que não existe: aba **🏷 Cadastros**.
 
 Com **Placa de botões: JukeLinux**, os botões fazem o mesmo de antes:
 
-| Botão da máquina | No Jukebox Pix |
+| Botão da máquina | No E&A Superações Music |
 |---|---|
 | **Crédito** (noteiro, moedeiro, chave dos 20) | +R$ 1 por pulso. R$ 20 aparecem de uma vez: "+20 CRÉDITOS". |
 | **CD+ / CD-** | Próximo / anterior CD (gira o carrossel de capas). |
@@ -331,7 +331,7 @@ Tudo ✓? A máquina está pronta. 🎉
 | **"Limite de R$ 100 a cada 30 minutos"** | É a proteção do painel → ⚙ Regras. Aumente ou ponha 0 para desligar. |
 | **"Informe um valor inteiro entre R$ 10 e R$ 50"** | São os limites de cada compra (`VALOR_MIN` e `VALOR_MAX`). |
 | **A tela travou** | O aplicativo recarrega a tela sozinho em até 15 segundos. Se o servidor cair, ele reinicia tudo sozinho. Se continuar, reinicie a máquina. |
-| **Esqueci a senha do painel** | Menu Alt → **Jukebox Pix → Configurações…**: a senha está lá. |
+| **Esqueci a senha do painel** | Menu Alt → **E&A Superações Music → Configurações…**: a senha está lá. |
 | **A máquina não liga sozinha depois da queda de energia** | BIOS: "Restore on AC Power Loss" = Power On. Linux: login automático (Menu → Janela de Início de Sessão → Usuários). |
 | **Preciso de ajuda** | Menu Alt → **Abrir pasta de dados e logs**. O arquivo `logs/desktop.log` mostra o que aconteceu (sem senhas). |
 
@@ -345,14 +345,14 @@ O HD dela ficou intacto (montado só para leitura).
   com o pendrive-chave dela no lugar.
 - **De vez:** na BIOS, deixe o HD como primeiro disco. Ou desligue o SSD.
 
-Os créditos e relógios da JukeLinux não sabem do que entrou pelo Jukebox Pix, e vice-versa: faça o fechamento
+Os créditos e relógios da JukeLinux não sabem do que entrou pelo E&A Superações Music, e vice-versa: faça o fechamento
 dos dois antes de trocar.
 
 ---
 
 ## 14. Onde ficam os dados e como fazer backup
 
-Tudo do Jukebox Pix fica em **`~/.config/Jukebox Pix`** (menu Alt → **Abrir pasta de dados e logs**):
+Tudo do E&A Superações Music fica em **`~/.config/E&A Superações Music`** (menu Alt → **Abrir pasta de dados e logs**):
 
 | Pasta/arquivo | O que é |
 |---|---|
@@ -365,5 +365,5 @@ Tudo do Jukebox Pix fica em **`~/.config/Jukebox Pix`** (menu Alt → **Abrir pa
 **Backup extra:** no `.env`, `BACKUP_COPIA_DIR` pode apontar para um pendrive. O sistema copia o backup do dia
 para lá também.
 
-**Atualizar o Jukebox Pix:** baixe o `.deb` novo (mesmo caminho da [seção 2](#2-antes-de-abrir-a-máquina)) e
+**Atualizar o E&A Superações Music:** baixe o `.deb` novo (mesmo caminho da [seção 2](#2-antes-de-abrir-a-máquina)) e
 instale por cima. Os dados continuam. Faça um backup da pasta antes, por garantia.

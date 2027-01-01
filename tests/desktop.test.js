@@ -40,9 +40,9 @@ test('readiness do desktop usa o mesmo elemento de montagem do frontend', () => 
   assert.ok(desktop.includes(`.includes('<div id="raiz">')`));
   assert.ok(desktop.includes('document.querySelector("#raiz")?.children.length'));
   assert.match(desktop, /fetch\(`\$\{origin\}\/tela`/);
-  assert.match(desktop, /mainWindow = windowFor\(`\$\{origin\}\/tela`/);
-  assert.ok(desktop.includes('Abrir telão'));
-  assert.ok(!desktop.includes('Catálogo do cliente'), 'o cliente não usa mais o celular');
+  assert.match(desktop, /windowFor\(`\$\{origin\}\/tela`/);
+  assert.match(desktop, /windowFor\(`\$\{origin\}\/telao`/);
+  assert.match(desktop, /setPath\('userData', path\.join\(app\.getPath\('appData'\), 'Jukebox Pix'\)\)/, 'a pasta de dados de quem já usa não muda');
   assert.ok(desktop.includes('Painel administrativo'));
 });
 
@@ -227,4 +227,26 @@ test('placa de botões JukeLinux: perfil vai para o .env e, sem noteiro na seria
   salvarConfiguracao(dir, { ...base, tecladoPerfil: 'padrao' });
   ({ env } = readSettings(dir, {}));
   assert.deepEqual([env.TECLADO_PERFIL, env.NOTEIRO], ['padrao', 'desligado']);
+});
+
+test('TV e celular: instalação nova já vem pronta; a antiga não muda sozinha; token e endereço são conferidos', (t) => {
+  const dir = directory(t);
+  const base = { modo: 'teste', senha: 'senha-bem-forte', porta: 3000 };
+  const novo = lerConfiguracao(dir);
+  assert.deepEqual([novo.telaInicial, novo.celular], ['tv', 'rapido']);
+  createSettings(dir, 'teste');
+  assert.deepEqual([lerConfiguracao(dir).telaInicial, lerConfiguracao(dir).celular, readSettings(dir, {}).telaInicial], ['maquina', 'desligado', 'maquina']);
+
+  assert.throws(() => salvarConfiguracao(dir, { ...base, celular: 'fixo', celularUrl: 'musica.exemplo.com.br' }), /token do túnel/);
+  assert.throws(() => salvarConfiguracao(dir, { ...base, celular: 'fixo', celularUrl: 'não é endereço' }), /Endereço/);
+  assert.throws(() => salvarConfiguracao(dir, { ...base, tokenTunel: 'qualquer coisa' }), /Token do túnel/);
+  const token = `eyJ${'a1B2'.repeat(20)}==`;
+  salvarConfiguracao(dir, { ...base, telaInicial: 'tv', celular: 'fixo', celularUrl: 'https://Musica.exemplo.com.br/', tokenTunel: `cloudflared.exe service install ${token}` });
+  const { env, telaInicial } = readSettings(dir, {});
+  assert.deepEqual([telaInicial, env.CELULAR_ACESSO, env.CELULAR_URL, env.CLOUDFLARED_TOKEN], ['tv', 'fixo', 'https://musica.exemplo.com.br', token]);
+  const lido = lerConfiguracao(dir);
+  assert.equal(lido.temTokenTunel, true);
+  assert.equal(JSON.stringify(lido).includes(token), false, 'o token não vai para a tela');
+  salvarConfiguracao(dir, { ...base, celular: 'fixo', celularUrl: 'musica.exemplo.com.br' });
+  assert.equal(readSettings(dir, {}).env.CLOUDFLARED_TOKEN, token, 'em branco mantém o que já estava');
 });

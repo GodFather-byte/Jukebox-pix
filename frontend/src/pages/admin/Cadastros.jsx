@@ -11,7 +11,7 @@ function LinhaCategoria({ categoria, chamar, aoMudar }) {
     <li className="admin-linha-edicao">
       <input className="campo campo-icone" value={form.icone ?? ''} onChange={(e) => setForm({ ...form, icone: e.target.value })} aria-label="Ícone" />
       <input className="campo" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} aria-label="Nome" />
-      <input className="campo-cor" type="color" value={form.cor ?? '#FF1493'} onChange={(e) => setForm({ ...form, cor: e.target.value })} aria-label="Cor" />
+      <input className="campo-cor" type="color" value={form.cor ?? '#FF3B2F'} onChange={(e) => setForm({ ...form, cor: e.target.value })} aria-label="Cor" />
       <button className="btn btn-pequeno" onClick={salvar} disabled={!alterado}>Salvar</button>
       {erro && <small className="erro-inline">{erro}</small>}
     </li>
@@ -39,7 +39,7 @@ function LinhaArtista({ artista, categorias, chamar, aoMudar }) {
 
 export default function Cadastros({ chamar }) {
   const [dados, setDados] = useState(null);
-  const [novaCategoria, setNovaCategoria] = useState({ nome: '', icone: '🎵', cor: '#FF1493' });
+  const [novaCategoria, setNovaCategoria] = useState({ nome: '', icone: '🎵', cor: '#FF3B2F' });
   const [erro, setErro] = useState('');
 
   const carregar = useCallback(() => chamar('/admin/cadastros').then(setDados).catch((e) => setErro(e.message)), [chamar]);
@@ -50,7 +50,7 @@ export default function Cadastros({ chamar }) {
     setErro('');
     try {
       await chamar('/admin/categorias', { metodo: 'POST', corpo: novaCategoria });
-      setNovaCategoria({ nome: '', icone: '🎵', cor: '#FF1493' });
+      setNovaCategoria({ nome: '', icone: '🎵', cor: '#FF3B2F' });
       carregar();
     } catch (erroApi) { setErro(erroApi.message); }
   }

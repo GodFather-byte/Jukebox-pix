@@ -64,6 +64,7 @@ export function obterCategoria(id) {
 export function artistasDaCategoria(categoriaId) {
   return db.prepare(`
     SELECT a.id, a.nome, a.foto,
+           (SELECT c.capa FROM cds c WHERE c.artista_id = a.id AND c.oculto = 0 AND c.capa IS NOT NULL ORDER BY c.ano DESC LIMIT 1) AS capa,
            (SELECT COUNT(*) FROM cds c
              WHERE c.artista_id = a.id AND c.categoria_id = @categoria AND c.status = 'lancado' AND c.oculto = 0) AS total_cds
       FROM artistas a
@@ -77,6 +78,15 @@ export function obterArtista(id) {
     SELECT a.id, a.nome, a.foto, a.categoria_id, cat.nome AS categoria, cat.icone, cat.cor
       FROM artistas a JOIN categorias cat ON cat.id = a.categoria_id
      WHERE a.id = ?
+  `).get(id);
+}
+
+// Artista com a capa de um CD dele, para as listas do celular.
+export function resumoDoArtista(id) {
+  return db.prepare(`
+    SELECT a.id, a.nome, cat.icone, cat.cor,
+           (SELECT c.capa FROM cds c WHERE c.artista_id = a.id AND c.oculto = 0 AND c.capa IS NOT NULL ORDER BY c.ano DESC LIMIT 1) AS capa
+      FROM artistas a JOIN categorias cat ON cat.id = a.categoria_id WHERE a.id = ?
   `).get(id);
 }
 
@@ -105,6 +115,11 @@ export function musicasDoCd(cdId) {
   return comPreco(db.prepare(`${MUSICA_SELECT} WHERE m.cd_id = ? AND m.oculta = 0 ORDER BY m.rowid`).all(cdId));
 }
 
+// Todas as músicas do artista de uma vez (no celular ninguém quer abrir CD por CD).
+export function musicasDoArtista(artistaId) {
+  return comPreco(db.prepare(`${MUSICA_SELECT} WHERE a.id = ? AND ${VISIVEL} ORDER BY m.vezes_tocada DESC, m.titulo LIMIT 300`).all(artistaId));
+}
+
 export function obterMusica(id) {
   return comPreco(db.prepare(`${MUSICA_SELECT} WHERE m.id = ?`).get(id));
 }
@@ -121,6 +136,12 @@ export function pedidosRecentes(sessionId, limite = 6) {
 export function topTocadas(limite = 5) {
   return comPreco(db.prepare(`${MUSICA_SELECT} WHERE m.vezes_tocada > 0 AND ${VISIVEL} ORDER BY m.vezes_tocada DESC, m.titulo LIMIT ?`)
     .all(limite));
+}
+
+// As mais tocadas de um ritmo (as nunca tocadas vêm depois, sorteadas, para a lista nunca ficar vazia).
+export function topDaCategoria(categoriaId, limite = 30) {
+  return comPreco(db.prepare(`${MUSICA_SELECT} WHERE cat.id = ? AND ${VISIVEL} ORDER BY m.vezes_tocada DESC, RANDOM() LIMIT ?`)
+    .all(categoriaId, limite));
 }
 
 // Sorteia entre as mais tocadas; sem histórico ainda, sorteia do acervo todo.
@@ -195,14 +216,14 @@ export function buscar(termo, categoriaId, { incluirOcultas = false } = {}) {
 }
 
 // Favoritas do celular: devolve só o que ainda está visível, na ordem pedida.
-export function porIds(ids) {
+export function porIds(ids, maximo = 30) {
   const unicos = [];
   for (const id of ids) {
     if (typeof id !== 'string') continue;
     const limpo = id.trim();
     if (!limpo || limpo.length > 80 || unicos.includes(limpo)) continue;
     unicos.push(limpo);
-    if (unicos.length >= 30) break;
+    if (unicos.length >= maximo) break;
   }
   if (!unicos.length) return [];
 

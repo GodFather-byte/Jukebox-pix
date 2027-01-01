@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-<title>Configurar o Jukebox Pix</title>
+<title>Configurar o E&amp;A Superações Music</title>
 <link rel="stylesheet" href="configurar.css">
 </head>
 <body>
 <main>
   <header>
-    <h1>🎵 Configurar o Jukebox Pix</h1>
+    <img class="logo" src="icone.png" alt="">
+    <h1>Configurar o E&amp;A Superações Music</h1>
     <p id="subtitulo">Preencha uma vez e o jukebox já abre pronto para tocar.</p>
   </header>
 
@@ -21,7 +22,7 @@
       <div class="modos">
         <label class="modo">
           <input type="radio" name="modo" value="producao">
-          <span><strong>Atender clientes</strong><small>Cobrança de verdade (Pix, cartão e dinheiro) e som real, tudo na tela do jukebox.</small></span>
+          <span><strong>Atender clientes</strong><small>Cobrança de verdade (Pix, cartão e dinheiro) e som real.</small></span>
         </label>
         <label class="modo">
           <input type="radio" name="modo" value="teste">
@@ -33,7 +34,7 @@
     <section>
       <h2>2. O local</h2>
       <label class="campo">Nome do local (aparece no Pix e nos avisos)
-        <input id="nomeLocal" maxlength="40" placeholder="Ex.: Boate Estrela">
+        <input id="nomeLocal" maxlength="40" placeholder="E&amp;A Superações Adega e Tabacaria 2">
       </label>
       <label class="campo">Senha do painel administrativo
         <span class="linha">
@@ -55,8 +56,37 @@
       </label>
     </section>
 
+    <section>
+      <h2>3. TV e celular dos clientes</h2>
+      <label class="campo">O que aparece ao abrir
+        <select id="telaInicial">
+          <option value="tv">TV: QR code, fila e propagandas (tela cheia)</option>
+          <option value="maquina">Máquina: escolha por botões ou toque</option>
+        </select>
+      </label>
+      <label class="campo">Como o celular do cliente entra
+        <select id="celular">
+          <option value="rapido">Internet, endereço provisório (para começar e testar)</option>
+          <option value="fixo">Internet, endereço próprio (recomendado)</option>
+          <option value="rede">Só no Wi-Fi da casa</option>
+          <option value="desligado">Desligado</option>
+        </select>
+        <small id="celular-ajuda"></small>
+      </label>
+      <div id="celular-fixo" hidden>
+        <label class="campo">Endereço
+          <input id="celularUrl" spellcheck="false" placeholder="musica.seudominio.com.br">
+        </label>
+        <label class="campo">Token do túnel da Cloudflare
+          <input id="tokenTunel" type="password" spellcheck="false" placeholder="cloudflared.exe service install eyJ...">
+          <small>Cole o comando inteiro que a Cloudflare mostra ao criar o túnel; não precisa executar. Lá, aponte o endereço para
+            <b id="destino-tunel"></b>. <a href="#" data-link="https://dash.cloudflare.com/">Abrir a Cloudflare</a></small>
+        </label>
+      </div>
+    </section>
+
     <section id="secao-pix">
-      <h2 id="titulo-pix">3. Pix e cartão (Mercado Pago)</h2>
+      <h2 id="titulo-pix">4. Pix e cartão (Mercado Pago)</h2>
       <label class="campo">Access Token de produção
         <span class="linha">
           <input id="token" type="password" spellcheck="false" placeholder="APP_USR-...">
@@ -90,7 +120,7 @@
       </label>
       <label class="campo">Placa de botões da máquina
         <select id="tecladoPerfil">
-          <option value="padrao">Padrão do Jukebox Pix</option>
+          <option value="padrao">Padrão do E&amp;A Superações Music</option>
           <option value="jukelinux">JukeLinux (botões da máquina e crédito na tecla U)</option>
         </select>
         <small>Máquina que veio da JukeLinux: os mesmos botões, noteiro, moedeiro e chave de créditos continuam
@@ -99,7 +129,7 @@
     </section>
 
     <section>
-      <h2 id="titulo-ferramentas">4. Som e ferramentas</h2>
+      <h2 id="titulo-ferramentas">6. Som e ferramentas</h2>
       <ul id="ferramentas" class="ferramentas"></ul>
     </section>
 
@@ -107,7 +137,7 @@
       <summary>Avançado</summary>
       <label class="campo">Porta do servidor
         <input id="porta" type="number" min="1024" max="65535" required>
-        <small>Troque só se outro programa já usa a 3000. Outros ajustes ficam no menu Jukebox Pix → Editar configuração (.env).</small>
+        <small>Troque só se outro programa já usa a 3000. Outros ajustes ficam no menu E&amp;A Superações Music → Editar configuração (.env).</small>
       </label>
     </details>
 

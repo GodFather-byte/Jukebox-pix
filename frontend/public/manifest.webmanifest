@@ -1,12 +1,12 @@
 {
-  "name": "Jukebox",
-  "short_name": "Jukebox",
+  "name": "E&A Superações Music",
+  "short_name": "E&A Music",
   "description": "Escolha a música, pague com Pix e ela toca na hora.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0A0E27",
-  "theme_color": "#0A0E27",
+  "background_color": "#08080B",
+  "theme_color": "#08080B",
   "lang": "pt-BR",
   "icons": [
     { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

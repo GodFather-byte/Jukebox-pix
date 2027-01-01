@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Jukebox Pix
+title E^&A Superações Music
 cd /d "%~dp0"
 
 if not exist "node_modules" (

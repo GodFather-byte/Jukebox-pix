@@ -2,8 +2,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-// Ferramentas que o instalador traz (scripts/baixar-ferramentas.mjs): o caminho delas vira MPV_PATH, FFMPEG_PATH e
-// YTDLP_PATH, a menos que o .env já aponte outro programa. Sem elas, vale o que estiver instalado no sistema.
+// Ferramentas que o instalador traz (scripts/baixar-ferramentas.mjs): o caminho delas vira MPV_PATH, FFMPEG_PATH,
+// YTDLP_PATH e CLOUDFLARED_PATH, a menos que o .env já aponte outro programa. Sem elas, vale o que estiver instalado no sistema.
 function ferramentasEmbutidas(pasta, dataDir, plataforma = process.platform) {
   const exe = (nome) => (plataforma === 'win32' ? `${nome}.exe` : nome);
   const env = {};
@@ -11,6 +11,8 @@ function ferramentasEmbutidas(pasta, dataDir, plataforma = process.platform) {
   if (fs.existsSync(mpv)) env.MPV_PATH = mpv;
   const ffmpeg = path.join(pasta, exe('ffmpeg'));
   if (fs.existsSync(ffmpeg)) env.FFMPEG_PATH = ffmpeg;
+  const cloudflared = path.join(pasta, exe('cloudflared'));
+  if (fs.existsSync(cloudflared)) env.CLOUDFLARED_PATH = cloudflared;
   const ytdlp = path.join(pasta, exe('yt-dlp'));
   if (fs.existsSync(ytdlp)) env.YTDLP_PATH = copiaGravavel(ytdlp, path.join(dataDir, 'ferramentas'));
   return env;
@@ -53,6 +55,7 @@ function situacaoFerramentas(env, plataforma = process.platform) {
   return {
     player: mpv ? 'mpv' : vlc ? 'vlc' : null,
     ffmpeg: funciona(env.FFMPEG_PATH || 'ffmpeg', '-version'),
+    cloudflared: funciona(env.CLOUDFLARED_PATH || 'cloudflared', '--version'),
     ytdlp: funciona(env.YTDLP_PATH || 'yt-dlp', '--version'),
   };
 }

@@ -71,7 +71,7 @@ jobs:
         run: npm test
       - name: Compilar frontend
         run: npm run build
-      - name: Baixar ferramentas do instalador (mpv, ffmpeg, yt-dlp)
+      - name: Baixar ferramentas do instalador (mpv, ffmpeg, yt-dlp, cloudflared)
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/baixar-ferramentas.mjs ${{ matrix.target }}
@@ -83,13 +83,13 @@ jobs:
         run: |
           pasta=release/${{ matrix.target }}-unpacked/resources/ferramentas
           if [ "${{ matrix.platform }}" = windows ]; then
-            for f in mpv/mpv.exe ffmpeg.exe yt-dlp.exe; do test -f "$pasta/$f" || { echo "Falta $f no pacote" >&2; exit 1; }; done
+            for f in mpv/mpv.exe ffmpeg.exe yt-dlp.exe cloudflared.exe; do test -f "$pasta/$f" || { echo "Falta $f no pacote" >&2; exit 1; }; done
           else
-            for f in ffmpeg yt-dlp; do test -x "$pasta/$f" || { echo "Falta $f no pacote" >&2; exit 1; }; done
+            for f in ffmpeg yt-dlp cloudflared; do test -x "$pasta/$f" || { echo "Falta $f no pacote" >&2; exit 1; }; done
           fi
       - name: Smoke do executável Windows
         if: matrix.platform == 'windows'
-        run: node desktop/smoke.mjs "release/win-unpacked/Jukebox Pix.exe"
+        run: node desktop/smoke.mjs "release/win-unpacked/EA Superacoes Music.exe"
       - name: Smoke do executável Linux
         if: matrix.platform == 'linux'
         run: xvfb-run -a node desktop/smoke.mjs release/linux-unpacked/jukebox-pix

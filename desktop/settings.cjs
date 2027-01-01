@@ -8,13 +8,13 @@ function createSettings(directory, mode) {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const password = crypto.randomBytes(18).toString('base64url');
   const text = [
-    '# Configuração local do Jukebox Pix. Feche o aplicativo antes de editar.',
+    '# Configuração local do E&A Superações Music. Feche o aplicativo antes de editar.',
     '# Não compartilhe este arquivo: ele contém sua senha e suas credenciais.',
     `DESKTOP_MODE=${mode}`,
     `ADMIN_PASSWORD=${password}`,
     `ADMIN_SECRET=${crypto.randomBytes(32).toString('hex')}`,
     'PORT=3000',
-    // O cliente escolhe e paga só na tela do jukebox: o servidor não precisa atender a rede.
+    // Máquina, TV e painel só neste computador. O celular do cliente entra por outra porta (CELULAR_ACESSO).
     'HOST=127.0.0.1',
     `PAYMENT_PROVIDER=${mode === 'teste' ? 'mock' : 'mercadopago'}`,
     `PLAYER=${mode === 'teste' ? 'sim' : 'auto'}`,
@@ -64,11 +64,31 @@ function senhaAleatoria(tamanho = 14) {
   return Array.from({ length: tamanho }, () => letras[crypto.randomInt(letras.length)]).join('');
 }
 
+const CELULAR = ['desligado', 'rapido', 'fixo', 'rede', 'local'];
+
+// A Cloudflare mostra o token dentro de um comando ("cloudflared.exe service install eyJ..."): aceita o comando inteiro.
+function tokenDoTunel(texto) {
+  const colado = String(texto ?? '').trim();
+  if (!colado) return '';
+  const token = colado.match(/eyJ[\w+/=-]{40,}/)?.[0];
+  if (!token) throw new Error('Token do túnel inválido: copie o comando inteiro que a Cloudflare mostra (tem um texto comprido que começa com eyJ).');
+  return token;
+}
+
+// "musica.seudominio.com.br" ou "https://musica.seudominio.com.br/" viram "https://musica.seudominio.com.br".
+function enderecoDoCelular(texto) {
+  const limpo = String(texto ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  if (!limpo) return '';
+  if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(limpo)) throw new Error('Endereço do celular inválido: use algo como musica.seudominio.com.br');
+  return `https://${limpo}`;
+}
+
 // O que a tela de configuração mostra. O token não sai daqui: a tela só sabe se ele existe.
 function lerConfiguracao(directory) {
   const file = path.join(directory, '.env');
   if (!fs.existsSync(file)) {
-    return { existe: false, modo: 'producao', nomeLocal: '', senha: senhaAleatoria(), porta: 3000, temToken: false, terminal: '', noteiroPorta: '', tecladoPerfil: 'padrao', acervoExterno: '', iniciarComSistema: true };
+    return { existe: false, modo: 'producao', nomeLocal: '', senha: senhaAleatoria(), porta: 3000, temToken: false, terminal: '', noteiroPorta: '', tecladoPerfil: 'padrao', acervoExterno: '', iniciarComSistema: true,
+      telaInicial: 'tv', celular: 'rapido', celularUrl: '', temTokenTunel: false };
   }
   const values = dotenv.parse(fs.readFileSync(file));
   return {
@@ -83,6 +103,10 @@ function lerConfiguracao(directory) {
     tecladoPerfil: values.TECLADO_PERFIL === 'jukelinux' ? 'jukelinux' : 'padrao',
     acervoExterno: values.ACERVO_EXTERNO_DIR || '',
     iniciarComSistema: values.INICIAR_COM_SISTEMA === '1',
+    telaInicial: values.TELA_INICIAL === 'tv' ? 'tv' : 'maquina',
+    celular: CELULAR.includes(values.CELULAR_ACESSO) ? values.CELULAR_ACESSO : 'desligado',
+    celularUrl: values.CELULAR_URL || '',
+    temTokenTunel: Boolean(values.CLOUDFLARED_TOKEN?.trim()),
   };
 }
 
@@ -108,6 +132,10 @@ function salvarConfiguracao(directory, campos) {
     throw new Error('Pasta de músicas da outra jukebox: informe o caminho completo (ex.: /media/jukebox/HD/home/jkb/musicas).');
   }
 
+  const celular = CELULAR.includes(campos.celular) ? campos.celular : 'desligado';
+  const celularUrl = enderecoDoCelular(campos.celularUrl);
+  const tokenTunel = tokenDoTunel(campos.tokenTunel);
+
   const file = path.join(directory, '.env');
   const existia = fs.existsSync(file);
   if (!existia) createSettings(directory, modo);
@@ -126,7 +154,11 @@ function salvarConfiguracao(directory, campos) {
     NOTEIRO_PORTA: noteiroPorta,
     ACERVO_EXTERNO_DIR: acervoExterno,
     INICIAR_COM_SISTEMA: campos.iniciarComSistema ? '1' : '0',
+    TELA_INICIAL: campos.telaInicial === 'tv' ? 'tv' : 'maquina',
+    CELULAR_ACESSO: celular,
+    CELULAR_URL: celularUrl,
   };
+  if (tokenTunel) valores.CLOUDFLARED_TOKEN = tokenTunel;
   if (token) valores.MERCADOPAGO_ACCESS_TOKEN = token;
   // Rede, provedor e player só mudam junto com o modo: ajuste manual do dono (PLAYER=vlc, HOST=IP) fica.
   if (atuais.DESKTOP_MODE !== modo || !existia) {
@@ -162,6 +194,9 @@ function readSettings(directory, inherited = process.env, ferramentas = {}) {
   if (!test && (values.PAYMENT_PROVIDER !== 'mercadopago' || !values.MERCADOPAGO_ACCESS_TOKEN?.trim())) {
     throw new Error('Para produção, use PAYMENT_PROVIDER=mercadopago e preencha MERCADOPAGO_ACCESS_TOKEN no arquivo .env.');
   }
+  if (values.CELULAR_ACESSO === 'fixo' && (!/^https:\/\/[^/\s]+$/.test(values.CELULAR_URL || '') || !values.CLOUDFLARED_TOKEN?.trim())) {
+    throw new Error('Celular com endereço próprio: preencha o endereço e o token do túnel da Cloudflare.');
+  }
   // A configuração local é a autoridade: variáveis herdadas não podem mudar caminhos ou credenciais.
   const env = Object.fromEntries(Object.entries(inherited).filter(([key]) =>
     /^(PATH|Path|SYSTEMROOT|SystemRoot|WINDIR|COMSPEC|PATHEXT|TEMP|TMP|TMPDIR|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|LANG|LC_ALL|DISPLAY|XAUTHORITY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS)$/i.test(key)));
@@ -175,10 +210,10 @@ function readSettings(directory, inherited = process.env, ferramentas = {}) {
   });
   for (const [chave, valor] of Object.entries(ferramentas)) if (!env[chave]) env[chave] = valor; // "MPV_PATH=" vazio
   if (test) Object.assign(env, { HOST: '127.0.0.1', PAYMENT_PROVIDER: 'mock', PLAYER: values.PLAYER || 'sim', PUBLIC_URL: '' });
-  return { env, port, test, iniciarComSistema: values.INICIAR_COM_SISTEMA === '1' };
+  return { env, port, test, iniciarComSistema: values.INICIAR_COM_SISTEMA === '1', telaInicial: values.TELA_INICIAL === 'tv' ? 'tv' : 'maquina' };
 }
 
-const externalHosts = new Set(['github.com', 'www.mercadopago.com.br', 'mpv.io', 'www.videolan.org']);
+const externalHosts = new Set(['github.com', 'www.mercadopago.com.br', 'mpv.io', 'www.videolan.org', 'dash.cloudflare.com']);
 function externalURL(value) {
   try {
     const url = new URL(value);

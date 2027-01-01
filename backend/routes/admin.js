@@ -10,6 +10,7 @@ import { criarToken, exigirAdmin, limitarLogin, senhaConfere } from '../middlewa
 import * as player from '../player.js';
 import * as backup from '../services/backup.js';
 import { apagarArquivo, capasDir, criarArtista, criarCd, EXT_AUDIO, EXT_IMAGEM, validarPreco } from '../services/biblioteca.js';
+import * as acesso from '../services/acesso.js';
 import * as cartazes from '../services/cartazes.js';
 import { buscar } from '../services/catalogo.js';
 import * as configuracoes from '../services/configuracoes.js';
@@ -486,14 +487,32 @@ router.put('/cartazes/config', (req, res) => {
 });
 
 router.post('/cartazes', enviarCartaz, (req, res) => {
-  if (!req.file) throw new ErroApi(400, 'Escolha a imagem do cartaz.');
   try {
-    const cartaz = cartazes.criar({ ...req.body, arquivoTemporario: req.file.path, nomeOriginal: req.file.originalname });
+    const cartaz = cartazes.criar({ ...req.body, arquivoTemporario: req.file?.path, nomeOriginal: req.file?.originalname });
     emitirTodos('cartazes');
     res.status(201).json(cartaz);
   } finally {
-    apagarArquivo(req.file.path);
+    if (req.file) apagarArquivo(req.file.path);
   }
+});
+
+// "Mostrar agora": a propaganda entra na TV na hora, sem esperar o intervalo.
+router.post('/cartazes/:id/mostrar', (req, res) => {
+  const cartaz = cartazes.obterParaTela(req.params.id);
+  emitirTodos('anuncio', cartaz);
+  res.json({ sucesso: true, telas: telasConectadas() });
+});
+
+// ---------- TV + celular ----------
+
+router.get('/celular', async (req, res) => {
+  res.json({ ...(await acesso.paraPainel()), nomes_na_tv: configuracoes.nomesNaTv(), telas: telasConectadas() });
+});
+
+router.put('/celular', (req, res) => {
+  if (req.body?.nomes_na_tv !== undefined) configuracoes.salvarNomesNaTv(Boolean(req.body.nomes_na_tv));
+  emitirTodos('fila');
+  res.json({ nomes_na_tv: configuracoes.nomesNaTv() });
 });
 
 router.put('/cartazes/:id', (req, res) => {
@@ -663,8 +682,8 @@ router.get('/relatorio.csv', (req, res) => {
 
 // `creditos` do histórico é só a parte paga (base da divisão com a boate); `cortesia` é a gratuita.
 // Recado que foi ao ar entra no faturamento como a música tocada.
-function resumoDesde(desdeIso) {
-  const r = relatorio.resumoPeriodo(desdeIso, new Date(Date.now() + 60_000).toISOString());
+function resumoDesde(desdeIso, ateIso = new Date(Date.now() + 60_000).toISOString()) {
+  const r = relatorio.resumoPeriodo(desdeIso, ateIso);
   return { tocadas: r.tocadas, bruto: r.bruto, usuario: r.usuario, boate: r.boate, arrecadado: r.arrecadado, por_metodo: r.por_metodo, cortesia: r.cortesia, recados: r.recados };
 }
 
@@ -673,6 +692,8 @@ const diaLocal = (data) => data.toLocaleDateString('sv-SE');
 router.get('/stats', (req, res) => {
   const hoje = new Date();
   hoje.setHours(0, 0, 0, 0);
+  const ontem = new Date(hoje);
+  ontem.setDate(ontem.getDate() - 1);
   const semana = new Date(hoje);
   semana.setDate(semana.getDate() - 6);
   const mes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
@@ -699,6 +720,8 @@ router.get('/stats', (req, res) => {
 
   res.json({
     divisao_usuario: config.divisaoUsuario,
+    hoje_pagamentos: db.prepare("SELECT COUNT(*) AS n FROM pagamentos WHERE status = 'confirmado' AND confirmado_em >= ?").get(hoje.toISOString()).n,
+    ontem: resumoDesde(ontem.toISOString(), hoje.toISOString()),
     periodos: {
       hoje: resumoDesde(hoje.toISOString()),
       semana: resumoDesde(semana.toISOString()),

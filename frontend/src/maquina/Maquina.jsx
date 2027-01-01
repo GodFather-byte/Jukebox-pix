@@ -59,7 +59,7 @@ function Topo({ nome }) {
   const atual = fila.agora_tocando;
   return (
     <header className="pn-topo">
-      <div className="pn-marca"><span>♫</span>{nome}</div>
+      <div className="pn-marca"><img src="/logo-p.webp" alt={nome} /></div>
       <div className="pn-tocando">
         {atual ? (
           <>

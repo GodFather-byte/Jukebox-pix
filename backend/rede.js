@@ -1,5 +1,6 @@
 import os from 'node:os';
 import { config } from './config.js';
+import { urlDoCelular } from './services/acesso.js';
 
 const VIRTUAL = /virtual|vmware|vbox|vethernet|wsl|docker|hyper-v|loopback|tailscale|zerotier|bluetooth/i;
 
@@ -18,4 +19,4 @@ export function ipLocal() {
   return candidatos[0]?.ip ?? 'localhost';
 }
 
-export const urlDoApp = () => config.urlPublica ?? `http://${ipLocal()}:${config.porta}`;
+export const urlDoApp = () => urlDoCelular(ipLocal) ?? config.urlPublica ?? `http://${ipLocal()}:${config.porta}`;

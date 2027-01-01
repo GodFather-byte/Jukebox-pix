@@ -2,8 +2,10 @@ import QRCode from 'qrcode';
 import { db, agora, novoId } from '../database.js';
 import { config } from '../config.js';
 import { ErroApi } from '../erros.js';
-import { emitirSessao } from '../events.js';
+import { emitirSessao, emitirTodos } from '../events.js';
+import { acordar } from '../player.js';
 import * as configuracoes from './configuracoes.js';
+import * as fila from './fila.js';
 import { gatewayPorNome, obterGateway, obterGatewayCartao } from './gateways/index.js';
 import { creditar, criarSessao, obterSessao } from './sessoes.js';
 
@@ -24,10 +26,16 @@ const paraCliente = (p) => ({
   qr_imagem: p.qr_imagem,
   expira_em: p.expira_em,
   expirado: p.status === 'pendente' && p.expira_em < agora(),
+  // A música que foi junto com o Pix e o que aconteceu com ela depois do pagamento.
+  pedido: p.musica_id ? {
+    musica_id: p.musica_id, titulo: p.musica_titulo ?? '', prioridade: Boolean(p.musica_prioridade),
+    status: p.pedido_status ?? 'esperando', motivo: p.pedido_motivo ?? null,
+  } : null,
 });
 
 // Pix (QR na tela) ou cartão (maquininha). Notas entram direto por registrarNota.
-export async function iniciar({ valor, sessionId, metodo = 'pix', tipoCartao = 'credito' }) {
+// `pedido` ({ musicaId, prioridade, dedicadaA }): música escolhida antes de pagar; entra na fila quando confirmar.
+export async function iniciar({ valor, sessionId, metodo = 'pix', tipoCartao = 'credito', pedido = null }) {
   if (!['pix', 'cartao'].includes(metodo)) throw new ErroApi(400, 'Forma de pagamento inválida.');
   if (!['credito', 'debito'].includes(tipoCartao)) throw new ErroApi(400, 'Escolha débito ou crédito.');
   if (!configuracoes.lerRegras().vendas_abertas) {
@@ -37,23 +45,30 @@ export async function iniciar({ valor, sessionId, metodo = 'pix', tipoCartao = '
     throw new ErroApi(400, `Informe um valor inteiro entre R$ ${config.valorMin} e R$ ${config.valorMax}.`);
   }
 
-  // Limite da máquina por tempo (ex.: R$ 100 a cada 30 min): quem bebeu demais não fica pagando sem parar.
+  let sessao = sessionId ? obterSessao(sessionId) : null;
+  if (sessionId && !sessao) throw new ErroApi(404, 'Sessão não encontrada');
+  sessao ??= criarSessao();
+
+  // Conferido antes de cobrar: ninguém paga por uma música que já se sabe que não pode entrar na fila.
+  if (pedido) {
+    const custo = fila.conferir(sessao.id, pedido.musicaId, { prioridade: pedido.prioridade });
+    if (sessao.saldo + valor < custo) throw new ErroApi(400, `Esse valor não cobre a música. Faltam R$ ${custo - sessao.saldo}.`);
+  }
+
+  // Limite por tempo (ex.: R$ 100 a cada 30 min): quem bebeu demais não fica pagando sem parar. Vale por sessão:
+  // a máquina (que tem uma só) ou cada celular, para um cliente não travar as compras dos outros.
   // Conta só o que foi pago de fato (QR abandonado não trava ninguém), por Pix ou cartão.
   const limite30 = configuracoes.lerRegras().limite_30min;
   if (limite30 > 0) {
     const desde = new Date(Date.now() - 30 * 60_000).toISOString();
     const { total } = db.prepare(`
       SELECT COALESCE(SUM(valor), 0) AS total FROM pagamentos
-       WHERE metodo IN ('pix', 'cartao') AND status = 'confirmado' AND confirmado_em >= ?
-    `).get(desde);
+       WHERE session_id = ? AND metodo IN ('pix', 'cartao') AND status = 'confirmado' AND confirmado_em >= ?
+    `).get(sessao.id, desde);
     if (total + valor > limite30) {
-      throw new ErroApi(429, `Limite de R$ ${limite30} a cada 30 minutos nesta máquina. Tente de novo mais tarde ou use dinheiro.`, 'LIMITE_PERIODO');
+      throw new ErroApi(429, `Limite de R$ ${limite30} a cada 30 minutos. Tente de novo mais tarde.`, 'LIMITE_PERIODO');
     }
   }
-
-  let sessao = sessionId ? obterSessao(sessionId) : null;
-  if (sessionId && !sessao) throw new ErroApi(404, 'Sessão não encontrada');
-  sessao ??= criarSessao();
 
   const { pendentes } = db.prepare(
     "SELECT COUNT(*) AS pendentes FROM pagamentos WHERE session_id = ? AND status = 'pendente' AND expira_em > ?",
@@ -91,14 +106,18 @@ export async function iniciar({ valor, sessionId, metodo = 'pix', tipoCartao = '
   const qrImagem = qrCode ? await QRCode.toDataURL(qrCode, { margin: 2, width: 360, errorCorrectionLevel: 'M' }) : null;
 
   db.prepare(`
-    INSERT INTO pagamentos (id, session_id, valor, creditos, bonus, pix_id, provedor, qr_code, qr_imagem, metodo, status, criado_em, expira_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?, ?)
-  `).run(id, sessao.id, valor, valor, bonus, cobranca.pix_id, gateway.nome, qrCode, qrImagem, metodo, agora(), expiraEm.toISOString());
+    INSERT INTO pagamentos (id, session_id, valor, creditos, bonus, pix_id, provedor, qr_code, qr_imagem, metodo, status, criado_em, expira_em,
+                            musica_id, musica_prioridade, musica_dedicada_a)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?, ?, ?, ?, ?)
+  `).run(id, sessao.id, valor, valor, bonus, cobranca.pix_id, gateway.nome, qrCode, qrImagem, metodo, agora(), expiraEm.toISOString(),
+    pedido?.musicaId ?? null, pedido?.prioridade ? 1 : 0, pedido?.dedicadaA ?? null);
 
   return paraCliente(obterRegistro(id));
 }
 
-const obterRegistro = (id) => db.prepare('SELECT * FROM pagamentos WHERE id = ?').get(id);
+const obterRegistro = (id) => db.prepare(`
+  SELECT p.*, (SELECT titulo FROM musicas WHERE id = p.musica_id) AS musica_titulo FROM pagamentos p WHERE p.id = ?
+`).get(id);
 
 export function obter(id) {
   const pagamento = obterRegistro(id);
@@ -125,13 +144,30 @@ export async function cancelar(id) {
   return paraCliente(obterRegistro(id));
 }
 
+// A música escolhida antes de pagar entra na fila aqui, sem esperar o cliente voltar: com o app do banco aberto, o
+// navegador do celular fica parado. Roda na mesma transação do crédito (queda de luz não separa um do outro), mas
+// nunca desfaz a confirmação: se a música não puder entrar, o crédito fica no saldo e o motivo fica guardado.
+function pedirMusica(p) {
+  let status = 'na_fila';
+  let motivo = null;
+  try {
+    fila.adicionar(p.session_id, p.musica_id, { prioridade: Boolean(p.musica_prioridade), dedicadaA: p.musica_dedicada_a });
+  } catch (erro) {
+    status = 'falhou';
+    motivo = erro instanceof ErroApi ? erro.message : 'Não foi possível pedir a música agora.';
+    if (!(erro instanceof ErroApi)) console.error(`[pagamento] erro ao pedir a música do pagamento ${p.id}: ${erro.message}`);
+  }
+  db.prepare('UPDATE pagamentos SET pedido_status = ?, pedido_motivo = ? WHERE id = ?').run(status, motivo, p.id);
+}
+
 const confirmarNoBanco = db.transaction((id) => {
   const pagamento = obterRegistro(id);
   if (!pagamento || pagamento.status === 'confirmado') return null; // idempotente: webhook repetido não credita de novo
   db.prepare("UPDATE pagamentos SET status = 'confirmado', confirmado_em = ? WHERE id = ?").run(agora(), id);
   // O bônus entra no saldo de cortesia: é custo da casa e não entra no faturamento dividido com a boate.
   creditar(pagamento.session_id, pagamento.creditos, pagamento.bonus);
-  return pagamento;
+  if (pagamento.musica_id) pedirMusica(pagamento);
+  return obterRegistro(id);
 });
 
 // Também confirma Pix marcado como expirado: se o dinheiro entrou, o crédito é devido.
@@ -144,6 +180,10 @@ export function confirmar(id) {
   emitirSessao(pagamento.session_id, 'pagamento', {
     id: pagamento.id, status: 'confirmado', metodo: pagamento.metodo, valor: pagamento.valor, creditos: pagamento.creditos + pagamento.bonus,
   });
+  if (pagamento.pedido_status === 'na_fila') {
+    emitirTodos('fila');
+    acordar();
+  }
   return true;
 }
 

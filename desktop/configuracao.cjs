@@ -85,8 +85,8 @@ function abrirConfiguracao({ dataDir, ferramentas, erro }) {
     return aberta.promessa;
   }
   const janela = new BrowserWindow({
-    width: 780, height: 860, minWidth: 420, title: 'Configurar o Jukebox Pix', autoHideMenuBar: true,
-    backgroundColor: '#0f0b1a',
+    width: 780, height: 860, minWidth: 420, title: 'Configurar o E&A Superações Music', autoHideMenuBar: true,
+    backgroundColor: '#0b0b0e',
     webPreferences: {
       preload: path.join(__dirname, 'configurar-preload.cjs'),
       nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false,
@@ -109,7 +109,7 @@ function abrirConfiguracao({ dataDir, ferramentas, erro }) {
       const arquivo = path.join(dataDir, '.env');
       const doEnv = fs.existsSync(arquivo) ? dotenv.parse(fs.readFileSync(arquivo)) : {};
       const caminhos = { ...ferramentas };
-      for (const chave of ['MPV_PATH', 'VLC_PATH', 'FFMPEG_PATH', 'YTDLP_PATH']) if (doEnv[chave]) caminhos[chave] = doEnv[chave];
+      for (const chave of ['MPV_PATH', 'VLC_PATH', 'FFMPEG_PATH', 'YTDLP_PATH', 'CLOUDFLARED_PATH']) if (doEnv[chave]) caminhos[chave] = doEnv[chave];
       return { ...atual, erro: erro || '', plataforma: process.platform === 'win32' ? 'win' : 'linux', situacao: situacaoFerramentas(caminhos) };
     });
     tratar('config:salvar', (campos) => {

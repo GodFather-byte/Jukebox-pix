@@ -1,0 +1,59 @@
+/* TV de 75": feita para ser lida de longe. Tudo em vh/vw: serve em Full HD e 4K sem ajuste. */
+.tv { position: fixed; inset: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 27vw; gap: 2.2vw; padding: 2.6vh 1.8vw 2.6vh 2.4vw; cursor: none; color: #fff; background: #0b0b0e; font-family: 'Inter', system-ui, sans-serif; }
+.tv h1, .tv h2, .tv h3 { font-family: inherit; font-weight: 800; margin: 0; letter-spacing: -0.03em; }
+.tv p, .tv ol { margin: 0; padding: 0; list-style: none; }
+.tv .arte { border-radius: 1.2vh; }
+
+.tv-fundo { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(120deg, #6b1610, #10101a 70%); animation: tv-surge 1.4s ease-out; }
+.tv-fundo canvas, .tv-fundo-cor { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tv-fundo-cor { background: radial-gradient(circle at 75% 10%, hsl(calc(var(--m) + 45) 85% 50%), transparent 60%), linear-gradient(140deg, hsl(var(--m) 70% 42%), hsl(calc(var(--m) - 35) 70% 16%)); }
+.tv-fundo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 8 12 / 0.5), rgb(8 8 12 / 0.68)), linear-gradient(transparent 30%, rgb(8 8 12 / 0.72)); }
+@keyframes tv-surge { from { opacity: 0; } }
+.tv-centro, .tv-lado { position: relative; }
+
+/* Coluna do QR */
+.tv-lado { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; min-height: 0; }
+.tv-logo { height: 23vh; max-width: 100%; object-fit: contain; filter: drop-shadow(0 1vh 2.4vh rgb(0 0 0 / 0.6)); }
+.tv-qr { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1vh; padding: 2.6vh 1.2vw 2vh; border-radius: 3vh; text-align: center; background: linear-gradient(165deg, #ef3222, #a3130c); box-shadow: 0 2vh 6vh rgb(0 0 0 / 0.45); }
+.tv-qr h1 { font-size: min(5vh, 2.9vw); line-height: 1.1; white-space: nowrap; }
+.tv-qr img { width: 37vh; height: 37vh; max-width: 100%; border-radius: 2vh; background: #fff; }
+.tv-qr ol { display: flex; justify-content: center; gap: 1.1vw; counter-reset: p; font-weight: 700; font-size: 2.3vh; white-space: nowrap; }
+.tv-qr li { counter-increment: p; } .tv-qr li::before { content: counter(p); display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: 0.4em; border-radius: 50%; background: #ffc21a; color: #2a0a00; font-weight: 800; }
+.tv-valor { font-size: 3vh; font-weight: 700; line-height: 1.2; } .tv-valor b { color: #ffd45c; font-size: 1.5em; font-weight: 800; letter-spacing: -0.03em; } .tv-valor small { display: block; font-size: 2.1vh; font-weight: 500; color: #ffe9e2; }
+.tv-qr code { font: 500 min(1.9vh, 1vw) 'Inter', sans-serif; color: #ffe9e2; overflow-wrap: anywhere; }
+.tv-qr.fechado { justify-content: center; font-size: 3.6vh; font-weight: 700; }
+
+/* Tocando agora */
+.tv-centro { min-width: 0; min-height: 0; display: grid; grid-template-rows: 5vh 41vh minmax(0, 1fr) 5.6vh; gap: 2.2vh; }
+.tv-topo { display: flex; align-items: center; gap: 1.2vw; font-size: 2.8vh; letter-spacing: -0.02em; } .tv-topo strong { font-weight: 800; } .tv-topo em { font-style: normal; color: #ffc21a; }
+.tv-topo mark { padding: 0.5vh 1vw; border-radius: 2vh; background: #ffc21a; color: #1a0d00; font-size: 1.9vh; font-weight: 700; letter-spacing: 0; } .tv-topo time { margin-left: auto; font-size: 4.2vh; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tv-agora { display: flex; gap: 3vw; align-items: center; min-width: 0; animation: tv-entra 0.7s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.tv-agora > .arte { height: 41vh; width: 41vh; border-radius: 2.4vh; box-shadow: 0 2.4vh 7vh rgb(0 0 0 / 0.55); }
+.tv-agora-info { flex: 1; min-width: 0; display: grid; gap: 1vh; }
+.tv-agora h2 { font-size: 9vh; line-height: 1.04; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 0.1em; } .tv-agora h2.longo { font-size: 6.6vh; }
+.tv-agora-info > p { font-size: 3.9vh; line-height: 1.25; color: #ececf1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tv-agora-info > .tv-quem { color: #ffc21a; font-weight: 700; font-size: 3vh; }
+.tv .progresso-linha { margin-top: 1vh; gap: 1vw; } .tv .progresso { flex: 1; height: 1.1vh; border-radius: 1vh; background: rgb(255 255 255 / 0.22); } .tv .progresso-barra { background: #fff; box-shadow: none; border-radius: 1vh; } .tv .progresso-tempo { font: 700 2.6vh 'Inter', sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.tv-agora-vazio h2 { font-size: 11vh; } .tv-agora-vazio p { margin-top: 2vh; font-size: 3.8vh; color: #ececf1; }
+.tv-tocando { display: flex; align-items: flex-end; gap: 0.3vw; height: 2.8vh; font-weight: 700; font-size: 2.5vh; line-height: 1; color: #ffc21a; }
+.tv-tocando i { width: 0.35vw; height: 100%; border-radius: 1vh; background: #ffc21a; transform-origin: bottom; animation: tv-eq 0.9s ease-in-out infinite alternate; } .tv-tocando i:nth-child(2) { animation-delay: -0.5s; } .tv-tocando i:nth-child(3) { animation-delay: -0.25s; } .tv-tocando i:nth-child(4) { animation-delay: -0.7s; margin-right: 0.5vw; }
+@keyframes tv-eq { from { transform: scaleY(0.25); } } @keyframes tv-entra { from { opacity: 0; transform: translateX(3vw); } }
+
+/* A seguir */
+.tv-listas { min-height: 0; display: flex; gap: 2vw; } .tv-fila { flex: 1; min-width: 0; } .tv-listas h3 { display: flex; align-items: baseline; gap: 1vw; margin-bottom: 1.3vh; font-size: 3.5vh; line-height: 1.2; } .tv-listas h3 b { font-size: 2.3vh; font-weight: 600; letter-spacing: 0; color: #cfcfd8; }
+.tv-fila ol { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1.1vw; } .tv-fila li { min-width: 0; display: grid; align-content: start; line-height: 1.28; animation: tv-dica 0.5s ease-out; }
+.tv-capa { position: relative; margin-bottom: 1vh; } .tv-capa .arte { width: 100%; height: 17vh; aspect-ratio: auto; border-radius: 1.4vh; } .tv-capa > b { position: absolute; left: 0.7vh; top: 0.7vh; min-width: 4.2vh; height: 4.2vh; padding: 0 0.9vh; display: grid; place-items: center; border-radius: 1vh; background: rgb(8 8 12 / 0.82); font-size: 2.5vh; font-weight: 800; } .tv-capa .icone { width: 2.8vh; height: 2.8vh; }
+.tv-fila li.vip .tv-capa > b { background: #ffc21a; color: #1a0d00; } .tv-fila li.vip .tv-capa .arte { box-shadow: 0 0 0 0.35vh #ffc21a; }
+.tv-fila strong, .tv-fila li > span, .tv-fila em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tv-fila strong { font-size: 2.6vh; font-weight: 700; line-height: 1.2; } .tv-fila li > span { font-size: 2vh; color: #d5d5dd; } .tv-fila em { font-style: normal; font-size: 2vh; font-weight: 600; color: #ffc21a; } .tv-fila small { font-size: 1.9vh; color: #d5d5dd; }
+.tv-ranking { flex: none; width: 16vw; padding: 1.6vh 1.1vw; border-radius: 2vh; background: rgb(10 10 14 / 0.5); align-self: start; } .tv-ranking h3 { font-size: 2.9vh; } .tv-ranking li { display: flex; align-items: center; gap: 0.6vw; height: 5.2vh; font-size: 2.5vh; } .tv-ranking li b { width: 2vw; text-align: center; } .tv-ranking strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tv-ranking small { color: #ffc21a; font-size: 2vh; font-weight: 700; }
+.tv-nada { font-size: 2.8vh; color: #d5d5dd; }
+.tv-dica { align-self: center; justify-self: start; max-width: 100%; padding: 1vh 1.4vw; border-radius: 4vh; background: rgb(10 10 14 / 0.55); font-weight: 600; font-size: 2.6vh; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: tv-dica 0.5s ease-out; } .tv-dica:empty { display: none; }
+@keyframes tv-dica { from { opacity: 0; transform: translateY(2vh); } }
+
+/* Por cima de tudo */
+.tv-reacoes { position: fixed; z-index: 30; left: 2vw; right: 31vw; bottom: 0; height: 100vh; pointer-events: none; overflow: hidden; } .tv-reacoes span { position: absolute; bottom: -10vh; font-size: 9vh; animation: tv-sobe 4s ease-out forwards; }
+@keyframes tv-sobe { to { transform: translateY(-95vh) rotate(18deg); opacity: 0; } }
+/* A propaganda cobre a parte da música, mas o QR continua na tela: o cliente pode pedir a qualquer momento. */
+.tv-propaganda { position: fixed; z-index: 20; top: 2.6vh; left: 1.8vw; bottom: 2.6vh; right: 31vw; border-radius: 3vh; overflow: hidden; box-shadow: 0 2vh 8vh rgb(0 0 0 / 0.6); animation: tv-abre 0.6s cubic-bezier(0.2, 0.9, 0.3, 1); } @keyframes tv-abre { from { opacity: 0; transform: scale(0.94); } }
+.tv-novo { position: fixed; z-index: 35; top: 2.6vh; left: 2.4vw; max-width: 46vw; display: flex; align-items: center; gap: 1.2vw; padding: 1.3vh 2vw 1.3vh 1.3vh; border-radius: 2.2vh; background: #fff; color: #131318; box-shadow: 0 2vh 6vh rgb(0 0 0 / 0.5); animation: tv-desce 0.6s cubic-bezier(0.2, 1.3, 0.4, 1); } .tv-novo .arte { width: 11vh; } .tv-novo div { min-width: 0; display: grid; line-height: 1.25; } .tv-novo small { font-size: 2.1vh; font-weight: 700; color: #c8201a; } .tv-novo strong { font-size: 3.4vh; font-weight: 800; letter-spacing: -0.02em; } .tv-novo strong, .tv-novo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tv-novo span { font-size: 2.3vh; color: #4a4a55; } @keyframes tv-desce { from { transform: translateY(-20vh); } }
+.tv-recado { position: fixed; z-index: 40; inset: auto 31vw 2.6vh 1.8vw; min-height: 38vh; display: grid; align-content: center; gap: 2vh; padding: 4vh 3vw; border-radius: 3vh; text-align: center; background: linear-gradient(120deg, #1557cf, #c8201a); box-shadow: 0 2vh 8vh rgb(0 0 0 / 0.6); animation: tv-dica 0.5s ease-out; } .tv-recado span { font-weight: 700; font-size: 3vh; color: #ffe27a; } .tv-recado p { font-size: 7.6vh; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+@media (orientation: portrait) { .tv { grid-template-columns: 1fr; grid-template-rows: 1fr 42vh; } .tv-logo { display: none; } .tv-qr img { width: 20vh; height: 20vh; } .tv-agora > .arte { width: 24vw; height: 24vw; } .tv-propaganda, .tv-recado { right: 1.8vw; bottom: 46vh; } .tv-listas { overflow: hidden; } }

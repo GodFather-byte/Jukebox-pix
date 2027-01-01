@@ -6,14 +6,13 @@ import { ErroApi } from '../erros.js';
 import * as configuracoes from './configuracoes.js';
 import { apagarArquivo, EXT_IMAGEM, moverArquivo } from './biblioteca.js';
 
-// Cartazes (patrocinadores, promoções) giram em tela cheia no monitor. A imagem é pública (o monitor precisa
+// Propaganda na TV: combos, doses, eventos, avisos e imagens prontas (patrocinadores), em tela cheia. A imagem é pública (o monitor precisa
 // dela); só o que está nesta pasta é servido.
 fs.mkdirSync(config.cartazesDir, { recursive: true });
 
 export const cartazesDir = config.cartazesDir;
 
 const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/;
-const hojeLocal = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no relógio do notebook
 const ultimaContagem = new Map(); // id -> instante da última exibição contada
 
 const obterLinha = (id) => db.prepare('SELECT * FROM cartazes WHERE id = ?').get(id);
@@ -52,60 +51,127 @@ function validarPeriodo(inicio, fim) {
 
 const vigente = (c, hoje) => Boolean(c.ativo) && (!c.inicio_em || c.inicio_em <= hoje) && (!c.fim_em || c.fim_em >= hoje);
 
+const TIPOS = ['imagem', 'combo', 'doses', 'evento', 'aviso'];
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const EVENTO_DEPOIS_MS = 6 * 60 * 60_000; // o anúncio do evento sai do ar sozinho 6 h depois de começar
+const MAX_ITENS = 8;
+
+const lerItens = (c) => { try { return JSON.parse(c.itens); } catch { return []; } };
+
+// "Happy hour": só dentro do horário (pode atravessar a meia-noite). Evento que já passou sai do ar.
+const noAr = (c, data = new Date()) => vigente(c, data.toLocaleDateString('sv-SE'))
+  && (!c.hora_inicio || !c.hora_fim || configuracoes.dentroDaJanela(c.hora_inicio, c.hora_fim, data))
+  && (!c.evento_em || new Date(c.evento_em).getTime() + EVENTO_DEPOIS_MS > data.getTime());
+
+const paraTela = (c) => ({
+  id: c.id, tipo: c.tipo, titulo: c.titulo, imagem: c.imagem ? `/cartazes/${c.imagem}` : null, legenda: c.legenda,
+  segundos: c.segundos, preco: c.preco, itens: lerItens(c), evento_em: c.evento_em, maiores_18: Boolean(c.maiores_18),
+});
+
+const todos = () => db.prepare('SELECT * FROM cartazes ORDER BY criado_em').all();
+
 export function listar() {
-  const hoje = hojeLocal();
-  return db.prepare('SELECT * FROM cartazes ORDER BY criado_em').all().map((c) => ({
-    ...c,
-    url: `/cartazes/${c.imagem}`,
-    no_ar: vigente(c, hoje),
-  }));
+  return todos().map((c) => ({ ...c, ...paraTela(c), url: c.imagem ? `/cartazes/${c.imagem}` : null, no_ar: noAr(c) }));
 }
 
-// O que o monitor recebe: só os cartazes que valem hoje, e nada se o recurso estiver desligado.
+// O que o monitor recebe: só as propagandas que valem agora, e nada se o recurso estiver desligado.
 export function publico() {
-  const { ativo, intervalo } = configuracoes.lerCartazes();
-  const hoje = hojeLocal();
-  const cartazes = !ativo ? [] : db.prepare('SELECT * FROM cartazes ORDER BY criado_em').all()
-    .filter((c) => vigente(c, hoje))
-    .map((c) => ({ id: c.id, imagem: `/cartazes/${c.imagem}`, legenda: c.legenda, segundos: c.segundos }));
-  return { ativo, intervalo, cartazes };
+  const { ativo, intervalo, por_vez: porVez } = configuracoes.lerCartazes();
+  return { ativo, intervalo, por_vez: porVez, cartazes: ativo ? todos().filter((c) => noAr(c)).map(paraTela) : [] };
 }
 
-export function criar({ titulo, legenda, segundos, inicio_em: inicio, fim_em: fim, arquivoTemporario, nomeOriginal }) {
-  const tituloLimpo = textoCurto(titulo, 80);
-  if (!tituloLimpo) throw new ErroApi(400, 'Dê um nome para o cartaz (só você vê).');
-  const extensao = path.extname(nomeOriginal ?? '').toLowerCase();
-  if (!EXT_IMAGEM.has(extensao) || !ehImagem(arquivoTemporario)) throw new ErroApi(400, 'Envie uma imagem JPG, PNG ou WebP.');
+export function obterParaTela(id) {
+  const c = obterLinha(id);
+  if (!c) throw new ErroApi(404, 'Propaganda não encontrada');
+  return paraTela(c);
+}
 
-  const inicioFinal = validarData(inicio, 'Data inicial');
-  const fimFinal = validarData(fim, 'Data final');
-  validarPeriodo(inicioFinal, fimFinal);
+// Preço como aparece na TV: "89,9", "R$ 89,90" e 89.9 viram "89,90".
+function validarPreco(valor, nome = 'Preço') {
+  const texto = String(valor ?? '').replace(/r\$/i, '').trim();
+  if (!texto) return null;
+  const numero = Number(texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto);
+  if (!Number.isFinite(numero) || numero <= 0 || numero > 99_999) throw new ErroApi(400, `${nome}: informe um valor como 89,90.`);
+  return numero.toFixed(2).replace('.', ',');
+}
 
+function validarItens(bruto) {
+  let lista = bruto ?? [];
+  if (typeof lista === 'string') {
+    try { lista = JSON.parse(lista || '[]'); } catch { throw new ErroApi(400, 'Lista de itens inválida.'); }
+  }
+  if (!Array.isArray(lista)) throw new ErroApi(400, 'Lista de itens inválida.');
+  const itens = lista.map((i) => ({ nome: textoCurto(i?.nome, 40), preco: validarPreco(i?.preco, `Preço de "${textoCurto(i?.nome, 40)}"`) }))
+    .filter((i) => i.nome);
+  if (itens.length > MAX_ITENS) throw new ErroApi(400, `Até ${MAX_ITENS} itens por propaganda (mais que isso não dá para ler na TV).`);
+  return itens;
+}
+
+function validarHora(valor, nome) {
+  if (!valor) return null;
+  if (!HORA.test(String(valor))) throw new ErroApi(400, `${nome}: use o formato HH:MM.`);
+  return String(valor);
+}
+
+function validarEvento(valor) {
+  if (!valor) return null;
+  const texto = String(valor).slice(0, 16);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(texto) || Number.isNaN(new Date(texto).getTime())) throw new ErroApi(400, 'Data do evento inválida.');
+  return texto;
+}
+
+const verdadeiro = (valor) => valor === true || valor === 1 || valor === '1' || valor === 'true';
+
+// Junta o que veio com o que já existia e confere tudo de uma vez (criar = atualizar a partir do zero).
+function montar(entrada, atual = {}) {
+  const pegar = (campo, tratar) => (entrada[campo] !== undefined ? tratar(entrada[campo]) : atual[campo] ?? tratar(undefined));
+  const c = {
+    titulo: pegar('titulo', (v) => textoCurto(v, 80)),
+    legenda: pegar('legenda', (v) => textoCurto(v, 120) || null),
+    segundos: pegar('segundos', validarSegundos),
+    inicio_em: pegar('inicio_em', (v) => validarData(v, 'Data inicial')),
+    fim_em: pegar('fim_em', (v) => validarData(v, 'Data final')),
+    ativo: pegar('ativo', (v) => (v === undefined || verdadeiro(v) ? 1 : 0)),
+    tipo: pegar('tipo', (v) => v || 'imagem'),
+    preco: pegar('preco', (v) => validarPreco(v)),
+    itens: entrada.itens !== undefined ? JSON.stringify(validarItens(entrada.itens)) : atual.itens ?? '[]',
+    evento_em: pegar('evento_em', validarEvento),
+    hora_inicio: pegar('hora_inicio', (v) => validarHora(v, 'Mostrar a partir das')),
+    hora_fim: pegar('hora_fim', (v) => validarHora(v, 'Mostrar até as')),
+    maiores_18: pegar('maiores_18', (v) => (verdadeiro(v) ? 1 : 0)),
+  };
+  if (!c.titulo) throw new ErroApi(400, 'Dê um título para a propaganda.');
+  if (!TIPOS.includes(c.tipo)) throw new ErroApi(400, 'Tipo de propaganda inválido.');
+  validarPeriodo(c.inicio_em, c.fim_em);
+  if (Boolean(c.hora_inicio) !== Boolean(c.hora_fim)) throw new ErroApi(400, 'Preencha os dois horários ou deixe os dois em branco.');
+  if (c.tipo === 'doses' && !lerItens(c).length) throw new ErroApi(400, 'Coloque pelo menos uma dose na lista.');
+  if (c.tipo === 'evento' && !c.evento_em) throw new ErroApi(400, 'Informe o dia e a hora do evento.');
+  return c;
+}
+
+const CAMPOS = ['titulo', 'legenda', 'segundos', 'inicio_em', 'fim_em', 'ativo', 'tipo', 'preco', 'itens', 'evento_em', 'hora_inicio', 'hora_fim', 'maiores_18'];
+
+export function criar({ arquivoTemporario, nomeOriginal, ...entrada }) {
+  const c = montar(entrada);
   const id = novoId();
-  const nome = `${id}${extensao}`;
-  moverArquivo(arquivoTemporario, path.join(config.cartazesDir, nome));
-  db.prepare(`
-    INSERT INTO cartazes (id, titulo, imagem, legenda, segundos, ativo, inicio_em, fim_em, criado_em)
-    VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
-  `).run(id, tituloLimpo, nome, textoCurto(legenda, 120) || null, validarSegundos(segundos), inicioFinal, fimFinal, agora());
+  let nome = '';
+  if (arquivoTemporario) {
+    const extensao = path.extname(nomeOriginal ?? '').toLowerCase();
+    if (!EXT_IMAGEM.has(extensao) || !ehImagem(arquivoTemporario)) throw new ErroApi(400, 'Envie uma imagem JPG, PNG ou WebP.');
+    nome = `${id}${extensao}`;
+    moverArquivo(arquivoTemporario, path.join(config.cartazesDir, nome));
+  } else if (c.tipo === 'imagem') throw new ErroApi(400, 'Escolha a imagem da propaganda.');
+  db.prepare(`INSERT INTO cartazes (id, imagem, criado_em, ${CAMPOS.join(', ')}) VALUES (@id, @imagem, @criado_em, ${CAMPOS.map((k) => `@${k}`).join(', ')})`)
+    .run({ ...c, id, imagem: nome, criado_em: agora() });
   return obterLinha(id);
 }
 
 export function atualizar(id, entrada = {}) {
   const atual = obterLinha(id);
-  if (!atual) throw new ErroApi(404, 'Cartaz não encontrado');
-
-  const titulo = entrada.titulo !== undefined ? textoCurto(entrada.titulo, 80) : atual.titulo;
-  if (!titulo) throw new ErroApi(400, 'Dê um nome para o cartaz.');
-  const legenda = entrada.legenda !== undefined ? textoCurto(entrada.legenda, 120) || null : atual.legenda;
-  const segundos = entrada.segundos !== undefined ? validarSegundos(entrada.segundos) : atual.segundos;
-  const inicio = entrada.inicio_em !== undefined ? validarData(entrada.inicio_em, 'Data inicial') : atual.inicio_em;
-  const fim = entrada.fim_em !== undefined ? validarData(entrada.fim_em, 'Data final') : atual.fim_em;
-  validarPeriodo(inicio, fim);
-  const ativo = entrada.ativo !== undefined ? (entrada.ativo ? 1 : 0) : atual.ativo;
-
-  db.prepare('UPDATE cartazes SET titulo = ?, legenda = ?, segundos = ?, inicio_em = ?, fim_em = ?, ativo = ? WHERE id = ?')
-    .run(titulo, legenda, segundos, inicio, fim, ativo, id);
+  if (!atual) throw new ErroApi(404, 'Propaganda não encontrada');
+  const c = montar(entrada, atual);
+  if (c.tipo === 'imagem' && !atual.imagem) throw new ErroApi(400, 'Essa propaganda não tem imagem.');
+  db.prepare(`UPDATE cartazes SET ${CAMPOS.map((k) => `${k} = @${k}`).join(', ')} WHERE id = @id`).run({ ...c, id });
   return obterLinha(id);
 }
 
@@ -113,7 +179,7 @@ export function remover(id) {
   const cartaz = obterLinha(id);
   if (!cartaz) throw new ErroApi(404, 'Cartaz não encontrado');
   db.prepare('DELETE FROM cartazes WHERE id = ?').run(id);
-  const caminho = path.resolve(config.cartazesDir, cartaz.imagem);
+  const caminho = path.resolve(config.cartazesDir, cartaz.imagem); // sem imagem = a própria pasta: não apaga nada
   if (caminho.startsWith(config.cartazesDir + path.sep)) apagarArquivo(caminho);
 }
 

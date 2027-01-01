@@ -1,12 +1,12 @@
-/* Tela da jukebox, identidade própria ("palco neon"): noite azul-roxa com feixes de luz girando, carrossel de capas
+/* Tela da jukebox, identidade própria nas cores da logo (preto, fogo, ouro e azul): feixes de luz girando, carrossel de capas
    em 3D no centro, faixas em painel de vidro, botões da máquina desenhados embaixo. Tamanhos em vh/vw para
    servir a monitores 4:3, 16:9 e em pé. A cor de destaque (--tema) acompanha o gênero do CD escolhido. */
 .pn {
-  --tema: #7b2ff7;
-  --ciano: #22e7ff;
-  --rosa: #ff2fb5;
+  --tema: #d8231b;
+  --ciano: #3fa0ff;
+  --rosa: #ff4a2b;
   --ouro: #ffc531;
-  --vidro: rgba(14, 10, 40, 0.62);
+  --vidro: rgba(14, 12, 16, 0.66);
   --linha: rgba(255, 255, 255, 0.12);
   position: fixed; inset: 0; overflow: hidden;
   display: grid; grid-template-rows: 15vh 6.5vh 37vh minmax(0, 1fr) 9vh; gap: 1.4vh;
@@ -14,7 +14,7 @@
   color: #fff; font-family: 'Montserrat', system-ui, sans-serif;
   background:
     radial-gradient(120vh 60vh at 50% 46%, color-mix(in srgb, var(--tema) 45%, transparent), transparent 70%),
-    linear-gradient(180deg, #0a0620 0%, #120a35 55%, #05030f 100%);
+    linear-gradient(180deg, #0b0809 0%, #1b0a0a 55%, #050405 100%);
   transition: background 0.6s ease;
   user-select: none; -webkit-user-select: none;
 }
@@ -42,7 +42,7 @@
   min-width: 14vh; padding: 0 1.4vw; border-radius: 2vh; background: var(--vidro); border: 1px solid var(--linha);
   font-weight: 900; font-size: 2.2vh; letter-spacing: 0.06em; text-transform: uppercase; text-align: center;
 }
-.pn-marca span { font-size: 5vh; line-height: 1; color: var(--rosa); text-shadow: 0 0 2vh var(--rosa); }
+.pn-marca img { height: 14vh; }
 .pn-tocando {
   display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.8fr); gap: 1.4vw; align-items: center;
   padding: 1.2vh 1.4vw; border-radius: 2vh; background: var(--vidro); border: 1px solid var(--linha);
@@ -176,7 +176,7 @@
 .pn-janela {
   position: relative; width: min(90vw, 140vh); max-height: 94vh; overflow: auto;
   padding: 3vh 3vw; border-radius: 3vh; border: 1px solid rgba(255, 255, 255, 0.2);
-  background: linear-gradient(160deg, #1a0f4a, #0a0620); box-shadow: 0 0 8vh color-mix(in srgb, var(--tema) 50%, transparent);
+  background: linear-gradient(160deg, #1a0f4a, #0b0809); box-shadow: 0 0 8vh color-mix(in srgb, var(--tema) 50%, transparent);
   font-family: 'Montserrat', system-ui, sans-serif;
 }
 .pn-janela header { display: flex; flex-direction: column; align-items: center; gap: 0.6vh; margin-bottom: 2.4vh; text-align: center; }
@@ -207,7 +207,7 @@
 .mq-pg-valores button.ativo small { color: #fff; }
 .mq-pg-qr { width: min(42vh, 60vw); height: min(42vh, 60vw); padding: 1.2vh; background: #fff; border-radius: 2vh; }
 .mq-pg-nota { font-size: 12vh; animation: pn-batida 1.2s ease-in-out infinite; }
-.mq-pg-ok { width: 14vh; height: 14vh; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(160deg, #39ff9a, var(--ciano)); color: #05030f; font-size: 9vh; font-weight: 900; }
+.mq-pg-ok { width: 14vh; height: 14vh; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(160deg, #39ff9a, var(--ciano)); color: #050405; font-size: 9vh; font-weight: 900; }
 .mq-pg-botao { padding: 2vh 4vw !important; border-radius: 99px; background: linear-gradient(90deg, var(--rosa), #ff6a3d) !important; font-size: 2.8vh !important; font-weight: 900 !important; }
 .mq-pg-recebido { color: #39ff9a !important; font-size: 2.8vh !important; font-weight: 900; }
 .mq-pg-dica { color: #a59fd0 !important; font-size: 1.9vh !important; margin-top: 1vh !important; }
@@ -218,7 +218,7 @@
 /* Internet: campo, teclado e resultados */
 .pn-campo {
   display: flex; align-items: center; min-height: 7vh; padding: 0 2vw; margin-bottom: 2vh;
-  border-radius: 99px; background: #fff; color: #120a35; font-size: 3.2vh; font-weight: 900;
+  border-radius: 99px; background: #fff; color: #1b0a0a; font-size: 3.2vh; font-weight: 900;
 }
 .pn-campo span { color: #8a84b0; font-weight: 600; font-size: 2.4vh; }
 .pn-campo i { width: 0.4vh; height: 4vh; margin-left: 0.3vw; background: var(--rosa); animation: pn-cursor 1s steps(1) infinite; }

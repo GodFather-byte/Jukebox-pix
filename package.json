@@ -1,9 +1,9 @@
 {
   "name": "jukebox-pix",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Jukebox digital com pagamento Pix",
+  "description": "E&A Superações Music: jukebox na TV com pedido pelo celular e pagamento Pix",
   "main": "desktop/main.cjs",
   "author": "GodFather-byte",
   "homepage": "https://github.com/GodFather-byte/Jukebox-pix",
@@ -45,7 +45,8 @@
   },
   "build": {
     "appId": "io.github.godfatherbyte.jukeboxpix",
-    "productName": "Jukebox Pix",
+    "productName": "EA Superacoes Music",
+    "icon": "desktop/icone.png",
     "directories": {
       "output": "release"
     },
@@ -71,7 +72,7 @@
     ],
     "npmRebuild": true,
     "publish": null,
-    "artifactName": "Jukebox-Pix-${version}-${os}-${arch}.${ext}",
+    "artifactName": "EA-Superacoes-Music-${version}-${os}-${arch}.${ext}",
     "win": {
       "target": [
         {
@@ -88,7 +89,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Jukebox Pix",
+      "shortcutName": "E&A Superações Music",
       "deleteAppDataOnUninstall": false,
       "language": "1046"
     },
@@ -109,8 +110,13 @@
       ],
       "category": "AudioVideo",
       "maintainer": "GodFather-byte <GodFather-byte@users.noreply.github.com>",
-      "synopsis": "Jukebox local com pagamento Pix",
-      "description": "Jukebox Pix: painel, telão e atendimento aos celulares na rede local."
+      "synopsis": "Jukebox na TV com pagamento Pix",
+      "description": "E&A Superações Music: TV com fila e propagandas, pedido pelo celular e painel.",
+      "desktop": {
+        "entry": {
+          "Name": "E&A Superações Music"
+        }
+      }
     },
     "deb": {
       "depends": [

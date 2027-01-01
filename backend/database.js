@@ -255,6 +255,13 @@ garantirColuna('musicas', 'oculta', 'INTEGER NOT NULL DEFAULT 0');
 garantirColuna('pagamentos', 'bonus', 'INTEGER NOT NULL DEFAULT 0');
 // Como o cliente pagou no jukebox: pix (QR na tela), cartao (maquininha) ou nota (noteiro).
 garantirColuna('pagamentos', 'metodo', "TEXT NOT NULL DEFAULT 'pix'");
+// Música escolhida antes de pagar: entra na fila sozinha quando o Pix confirma.
+// pedido_status: NULL (esperando o pagamento), 'na_fila' ou 'falhou' (com o motivo; o crédito fica no saldo).
+garantirColuna('pagamentos', 'musica_id', 'TEXT');
+garantirColuna('pagamentos', 'musica_prioridade', 'INTEGER NOT NULL DEFAULT 0');
+garantirColuna('pagamentos', 'musica_dedicada_a', 'TEXT');
+garantirColuna('pagamentos', 'pedido_status', 'TEXT');
+garantirColuna('pagamentos', 'pedido_motivo', 'TEXT');
 garantirColuna('historico_reproducao', 'cortesia', 'INTEGER NOT NULL DEFAULT 0');
 // Volume parelho: loudness medido da faixa (LUFS) e pico (dBFS). NULL = ainda não analisada.
 garantirColuna('musicas', 'lufs', 'REAL');
@@ -263,6 +270,19 @@ garantirColuna('musicas', 'pico_db', 'REAL');
 garantirColuna('musicas', 'youtube_id', 'TEXT');
 // Capa desta faixa (arquivo em musicas/capas). Vazia: a tela usa a capa do CD.
 garantirColuna('musicas', 'capa', 'TEXT');
+// Cliente pelo celular: de onde veio a sessão ('celular'; NULL = a máquina) e o nome que ele quer ver na TV.
+garantirColuna('sessoes', 'origem', 'TEXT');
+garantirColuna('sessoes', 'apelido', 'TEXT');
+garantirColuna('fila', 'dedicada_a', 'TEXT');
+// Propaganda com modelo pronto. imagem = '' quando o anúncio é só texto. evento_em é hora local AAAA-MM-DDTHH:MM.
+garantirColuna('cartazes', 'tipo', "TEXT NOT NULL DEFAULT 'imagem'");
+garantirColuna('cartazes', 'preco', 'TEXT');
+garantirColuna('cartazes', 'itens', "TEXT NOT NULL DEFAULT '[]'");
+garantirColuna('cartazes', 'evento_em', 'TEXT');
+garantirColuna('cartazes', 'hora_inicio', 'TEXT');
+garantirColuna('cartazes', 'hora_fim', 'TEXT');
+garantirColuna('cartazes', 'maiores_18', 'INTEGER NOT NULL DEFAULT 0');
+db.exec('CREATE INDEX IF NOT EXISTS idx_fila_sessao ON fila(session_id, criado_em)');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_musicas_youtube ON musicas(youtube_id) WHERE youtube_id IS NOT NULL');
 
 // Vencimento em 2999: nunca é zerada nem apagada pelas rotinas de limpeza.

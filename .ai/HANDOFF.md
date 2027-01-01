@@ -1,25 +1,26 @@
 # Handoff
-Atualizado por: Claude Code em 2026-10-30 (branch `claude/vibrant-faraday-etr6xs`, recriada da `main` após o PR #12)
+Atualizado por: Claude Code em 2027-01-01 (branch `claude/zen-newton-mnrrep`)
 
 ## Objetivo atual
-Jukebox de bar no computador da máquina: música por créditos, Pix, Point, noteiro, busca YouTube e tela por
-toque/botões físicos. Próxima meta do dono: **piloto na boate**.
+Transformar o Jukebox Pix na **E&A Superações Music**: TV LG 75" por HDMI num PC, cliente pede e paga pelo celular
+no 4G, propaganda a cada 5 min. Local: E&A Superações Adega e Tabacaria 2.
 
-## Situação da equipe
-- PR #9 (Claude Code: instalador, tela "palco neon", Point, noteiro, YouTube) e PR #10 (Codex: testes de
-  pagamento Pix sem crédito duplicado) já estão na `main`.
-- `tests/pagamento-idempotencia.test.js` do Codex foi executado pelo Claude Code: passa (suíte inteira: 30 testes).
+## Feito nesta sessão
+- Celular: `backend/cliente.js` (porta separada, `/api/cliente/*`, sessão em `X-Sessao`, consulta a cada 4 s porque o
+  túnel rápido não aceita SSE) e `frontend/src/celular/`. Sessões com `origem = 'celular'`.
+- Túnel: `backend/services/acesso.js` liga o cloudflared, lê o endereço, confere e religa. QR some da TV se cair.
+- TV nova (`Telao.jsx`): QR, fila, ranking "DJs da noite", reações, recado. Propagandas: `cartazes.js` com tipos.
+- Música junto com o Pix: `pagamentos.iniciar({ pedido })` confere as regras antes de cobrar (`fila.conferir`) e
+  `confirmar` credita e põe na fila na mesma transação. Se não puder entrar, o crédito fica e o motivo volta no Pix.
+- Celular, TV e painel redesenhados. Busca a cada letra em `services/busca.js` (~10 ms com 30 mil músicas).
+- O PR 18 (`pedido-pelo-celular`, de dezembro) faz o mesmo por outro caminho: não juntar os dois.
+- Limite de R$/30 min agora é por sessão. Ajustes de fábrica com celular ligado: `aplicarPerfilTv` (só na 1ª vez e
+  sem trocar o que o dono já escolheu).
+- Desktop: `TELA_INICIAL=tv|maquina`, campos do túnel na configuração, cloudflared no instalador, nome e ícone novos.
+  A pasta de dados segue "Jukebox Pix" (trocar perderia os dados de quem já usa).
 
-## Feito nesta sessão (para o piloto)
-- Créditos não vencem: `SESSAO_TTL_MIN=0` é o padrão (`backend/config.js`, `backend/services/sessoes.js`).
-  Com valor > 0 volta a vencer como antes.
-- Playlist automática espera 5 min de silêncio antes de cada aleatória: chave `automatico_intervalo_min`
-  (`backend/services/configuracoes.js`, `backend/player.js`), seletor na aba Player do painel. 0 = sem pausa.
-- Aleatória que chama o cliente (chaves `automatico_so_top`, `automatico_volume`, `automatico_vinheta`): sorteia entre
-  as 40 mais tocadas (`fila.criarAutomatico`), toca a 80% do volume (`player.js` `volumeDe`), vinheta de chamada
-  antes (`chamadaFeita` em `player.js`) e a tela mostra "Tocando de graça" (`Maquina.jsx`, `atual.automatica`).
-- "Abrir o jukebox ao ligar o computador": caixa na tela de configuração (`INICIAR_COM_SISTEMA` no `.env`),
-  aplicada em `desktop/inicio-automatico.cjs` (Windows: login item; Linux: `~/.config/autostart`).
+## Não testado
+- Túnel real da Cloudflare (só com um cloudflared simulado), Pix real, TV real e instalador em Windows.
 
 ## Migração das máquinas de um parceiro (JukeLinux)
 - O dono vai trocar o sistema de ~30 jukeboxes de um parceiro (dono da JukeLinux) pelo Jukebox-pix, num SSD novo
@@ -56,16 +57,12 @@ toque/botões físicos. Próxima meta do dono: **piloto na boate**.
   pacotes de músicas e atualização à distância. Repositório separado.
 
 ## Próximos passos
-1. Dono testar o instalador do CI (Actions → Desktop → Artifacts) no computador da boate, primeiro em
-   "Só experimentar", depois "Atender clientes" só com Pix e valores baixos.
-2. Depois: maquininha Point; por último noteiro e placa dos botões (teclas em `frontend/src/maquina/teclas.js`).
-3. Opcional: tela de descanso e cartazes na tela da máquina.
-
-## Arquivos e decisões importantes
-- Pix e cartões: `backend/services/pagamentos.js`, `backend/services/gateways/`. Nunca creditar sem confirmação.
-- Máquina: `frontend/src/maquina/`. Desktop: `desktop/`. Servidor só na própria máquina.
-- O dono não quer estilo Spotify nem cópia da máquina da foto de referência.
-- `npm run desktop:rebuild` troca o SQLite para o Electron: rode `npm ci` antes dos testes Node.
+1. Dono testar o instalador do CI em "Só experimentar" com endereço provisório e um celular no 4G.
+2. Dono levar o DNS do domínio para a Cloudflare e criar `musica.` (passos em `docs/TV-E-CELULAR.md`). O domínio já
+   serve o PDV dele: não mexer nos registros existentes.
+3. Passar para "Atender clientes" e fazer um Pix real de R$ 5.
 
 ## Como rodar e testar
-`npm test`. Tela em modo teste: `npm run build`, `npm run seed`, `PAYMENT_PROVIDER=mock PLAYER=sim npm start`.
+`npm test`. Com celular local: `npm run build`, `npm run seed`,
+`PAYMENT_PROVIDER=mock PLAYER=sim CELULAR_ACESSO=local npm start` → TV em `:3000/telao`, celular em `:3001`.
+`npm run desktop:rebuild` troca o SQLite para o Electron: rode `npm ci` antes dos testes Node.
