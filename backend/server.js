@@ -11,6 +11,7 @@ import { iniciarBackups } from './crons/backup.js';
 import { iniciarManutencao } from './crons/manutencao.js';
 import { iniciarVigia } from './crons/vigia.js';
 import { urlDoApp } from './rede.js';
+import { criarAppDoPainel } from './painel.js';
 import { criarAppDoCliente, rotasDoCliente } from './cliente.js';
 import { ativo as celularAtivo, encerrarAcesso, iniciarAcesso } from './services/acesso.js';
 import { aplicarPerfilTv } from './services/configuracoes.js';
@@ -128,6 +129,17 @@ function abrirPortaDoCliente() {
   registrarConexoes(servidorCliente);
 }
 
+// Painel do dono pela internet. Só escuta neste computador: quem entra é o túnel.
+let servidorPainel = null;
+function abrirPortaDoPainel() {
+  if (!config.painel.url) return;
+  servidorPainel = criarAppDoPainel(tratarErro).listen(config.painel.porta, '127.0.0.1', (erro) => {
+    if (erro) console.error(`[painel] a porta ${config.painel.porta} está ocupada: o painel não abre de fora.`);
+  });
+  servidorPainel.requestTimeout = 30 * 60_000; // enviar música de casa pode ser lento
+  registrarConexoes(servidorPainel);
+}
+
 let encerrando = false;
 const conexoes = new Set();
 const notificar = (mensagem) => process.parentPort?.postMessage(mensagem);
@@ -147,6 +159,7 @@ export const servidor = app.listen(config.porta, config.host, (erro) => {
     iniciarSobDemanda();
     iniciarVigia();
     abrirPortaDoCliente();
+    abrirPortaDoPainel();
     agendarAnalise();
   } catch (erro) {
     if (!process.parentPort) console.error(erro);
@@ -197,6 +210,7 @@ export function encerrar(codigo = 0) {
   encerrarNoteiro();
   encerrarAcesso();
   servidorCliente?.close();
+  servidorPainel?.close();
   youtube.encerrarTudo();
   encerrarVolume();
   encerrarEventos();

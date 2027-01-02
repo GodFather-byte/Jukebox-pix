@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, baixar, buscarArquivo } from '../api.js';
 import Icone from '../components/Icone.jsx';
+import { aparelho, REMOTO } from '../remoto.js';
 import Acesso from './admin/Acesso.jsx';
 import Alertas from './admin/Alertas.jsx';
 import AoVivo from './admin/AoVivo.jsx';
 import Biblioteca from './admin/Biblioteca.jsx';
 import Cadastros from './admin/Cadastros.jsx';
+import Computador from './admin/Computador.jsx';
 import Console from './admin/Console.jsx';
 import Cortesia from './admin/Cortesia.jsx';
 import Anuncios from './admin/Anuncios.jsx';
@@ -33,30 +35,45 @@ const MENU = [
   ['Hoje', [['resumo', 'inicio', 'Início'], ['player', 'tocar', 'Player e fila'], ['console', 'controles', 'Console'], ['recados', 'recado', 'Recados'], ['relatorio', 'grafico', 'Relatório']]],
   ['Vender', [['propaganda', 'tv', 'Propaganda'], ['acesso', 'qr', 'QR e TV'], ['vales', 'vale', 'Vales'], ['cortesia', 'presente', 'Cortesia'], ['regras', 'regras', 'Regras e preços']]],
   ['Músicas', [['biblioteca', 'disco', 'Biblioteca'], ['novo', 'mais', 'Novo CD'], ['importar', 'importar', 'Importar'], ['internet', 'globo', 'Internet'], ['sugestoes', 'ideia', 'Sugestões'], ['cadastros', 'etiqueta', 'Cadastros']]],
-  ['Sistema', [['divulgacao', 'sino', 'Vinhetas'], ['alertas', 'alerta', 'Alertas'], ['sistema', 'sistema', 'Sistema']]],
+  ['Sistema', [['divulgacao', 'sino', 'Vinhetas'], ['alertas', 'alerta', 'Alertas'], ['computador', 'computador', 'Computador'], ['sistema', 'sistema', 'Sistema']]],
 ];
 const NOMES = Object.fromEntries(MENU.flatMap(([, itens]) => itens.map(([chave, , nome]) => [chave, nome])));
 
 function Login({ aoEntrar }) {
   const [senha, setSenha] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [pedirCodigo, setPedirCodigo] = useState(REMOTO && !aparelho.ler());
   const [erro, setErro] = useState('');
 
   async function entrar(e) {
     e.preventDefault();
+    setErro('');
     try {
-      const { token } = await api('/admin/login', { metodo: 'POST', corpo: { senha } });
+      const corpo = REMOTO ? { senha, codigo: codigo || undefined, aparelho: aparelho.ler() ?? undefined } : { senha };
+      const { token, aparelho: confiavel } = await api('/admin/login', { metodo: 'POST', corpo });
+      if (confiavel) aparelho.gravar(confiavel);
       gravarToken(token);
       aoEntrar(token);
-    } catch (erroApi) { setErro(erroApi.message); }
+    } catch (erroApi) {
+      if (erroApi.codigo === 'PRECISA_CODIGO') setPedirCodigo(true);
+      setCodigo('');
+      setErro(erroApi.message);
+    }
   }
 
   return (
     <form className="admin-login card" onSubmit={entrar}>
       <img className="admin-login-logo" src="/logo.webp" alt="E&A Superações" />
       <h1>Painel do dono</h1>
-      <input className="campo" type="password" placeholder="Senha" autoFocus value={senha} onChange={(e) => setSenha(e.target.value)} />
+      <input className="campo" type="password" placeholder="Senha" autoFocus value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" />
+      {pedirCodigo && (
+        <label>Código do aplicativo autenticador
+          <input className="campo mono" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+          <small>Só na primeira vez em cada aparelho.</small>
+        </label>
+      )}
       {erro && <p className="aviso aviso-erro">{erro}</p>}
-      <button className="btn btn-grande" disabled={!senha}>Entrar</button>
+      <button className="btn btn-grande" disabled={!senha || (pedirCodigo && codigo.length !== 6)}>Entrar</button>
     </form>
   );
 }
@@ -99,6 +116,10 @@ export default function AdminPanel() {
     if (!token) return undefined;
     atualizarSaude();
     const id = setInterval(atualizarSaude, 10_000);
+    if (REMOTO) { // pela internet não há conexão aberta: pergunta de tempos em tempos
+      const relogio = setInterval(() => setVersao((v) => v + 1), 6000);
+      return () => { clearInterval(id); clearInterval(relogio); };
+    }
     const eventos = new EventSource('/api/eventos');
     for (const nome of ['fila', 'top', 'lancamentos']) eventos.addEventListener(nome, () => setVersao((v) => v + 1));
     eventos.addEventListener('recados', atualizarSaude);
@@ -130,8 +151,9 @@ export default function AdminPanel() {
       <header className="painel-topo">
         <button className="painel-abrir" aria-label="Abrir menu" onClick={() => setMenu(true)}><Icone nome="menu" /></button>
         <h1>{NOMES[aba]}</h1>
-        <Link to="/telao"><Icone nome="tv" /><span>Ver TV</span></Link>
-        <Link to="/"><Icone nome="controles" /><span>Máquina</span></Link>
+        {REMOTO
+          ? <button onClick={() => irPara('computador')}><Icone nome="tv" /><span>Ver TV</span></button>
+          : <><Link to="/telao"><Icone nome="tv" /><span>Ver TV</span></Link><Link to="/"><Icone nome="controles" /><span>Máquina</span></Link></>}
         <button onClick={sair}><Icone nome="sair" /><span>Sair</span></button>
       </header>
 
@@ -163,6 +185,7 @@ export default function AdminPanel() {
         {aba === 'divulgacao' && <Divulgacao chamar={chamar} ouvirArquivo={ouvirArquivo} />}
         {aba === 'sugestoes' && <Sugestoes chamar={chamar} />}
         {aba === 'alertas' && <Alertas chamar={chamar} />}
+        {aba === 'computador' && <Computador chamar={chamar} ouvirArquivo={ouvirArquivo} />}
         {aba === 'sistema' && <Sistema chamar={chamar} baixarArquivo={baixarArquivo} />}
         {aba === 'cadastros' && <Cadastros chamar={chamar} />}
       </section>

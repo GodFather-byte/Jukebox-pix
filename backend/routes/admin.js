@@ -10,6 +10,10 @@ import { criarToken, exigirAdmin, limitarLogin, senhaConfere } from '../middlewa
 import * as player from '../player.js';
 import * as backup from '../services/backup.js';
 import { apagarArquivo, capasDir, criarArtista, criarCd, EXT_AUDIO, EXT_IMAGEM, validarPreco } from '../services/biblioteca.js';
+import * as ajustes from '../services/ajustes.js';
+import * as computador from '../services/computador.js';
+import * as painelRemoto from '../services/painelRemoto.js';
+import { sessaoDoQuiosque } from '../services/quiosque.js';
 import * as acesso from '../services/acesso.js';
 import * as cartazes from '../services/cartazes.js';
 import { buscar } from '../services/catalogo.js';
@@ -35,6 +39,11 @@ const router = Router();
 
 const uploadDir = path.join(config.musicasDir, '_upload');
 fs.mkdirSync(uploadDir, { recursive: true });
+// Envio interrompido (internet caiu no meio) deixa sobras: saem na próxima abertura, depois de um dia.
+for (const nome of fs.readdirSync(uploadDir)) {
+  const sobra = path.join(uploadDir, nome);
+  try { if (Date.now() - fs.statSync(sobra).mtimeMs > 24 * 60 * 60_000) apagarArquivo(sobra); } catch { /* em uso */ }
+}
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -67,6 +76,9 @@ function uploadUnico(campo, extensoes, limiteMb, mensagemDeTipo) {
 }
 const enviarVinheta = uploadUnico('arquivo', EXT_AUDIO, 15, 'Envie um áudio MP3, M4A, WAV, FLAC ou OGG.');
 const enviarCartaz = uploadUnico('imagem', EXT_IMAGEM, 6, 'Envie uma imagem JPG, PNG ou WebP.');
+
+const enviarAudio = uploadUnico('arquivo', EXT_AUDIO, 80, 'Envie um áudio MP3, M4A, WAV, FLAC ou OGG.');
+const enviarParaImportar = uploadUnico('arquivo', new Set([...EXT_AUDIO, ...EXT_IMAGEM, '.txt']), 80, 'Só músicas e capas são enviadas.');
 
 // ---------- Login ----------
 
@@ -142,11 +154,33 @@ router.get('/movimentacoes', (req, res) => {
   res.json({ movimentacoes: db.prepare('SELECT * FROM log_cds ORDER BY id DESC LIMIT 100').all() });
 });
 
+// Um arquivo por vez: pela internet, um CD inteiro num pedido só passaria do limite de 100 MB da Cloudflare.
+// O nome devolvido é usado depois em /cds/adicionar.
+router.post('/envios', enviarAudio, (req, res) => {
+  if (!req.file) throw new ErroApi(400, 'Nenhum arquivo enviado');
+  res.status(201).json({ id: req.file.filename });
+});
+
+function arquivosJaEnviados(texto) {
+  let lista;
+  try { lista = JSON.parse(texto || '[]'); } catch { lista = null; }
+  if (!Array.isArray(lista) || lista.length > 60) throw new ErroApi(400, 'Lista de arquivos inválida');
+  return lista.map((item) => {
+    const id = String(item?.id ?? '');
+    const caminho = path.join(uploadDir, id);
+    if (!/^[0-9a-f-]{36}\.[a-z0-9]{2,5}$/.test(id) || !EXT_AUDIO.has(path.extname(id)) || !fs.existsSync(caminho)) {
+      throw new ErroApi(400, 'Um arquivo não chegou inteiro. Envie de novo.');
+    }
+    // A extensão vale a do arquivo recebido, já conferida; do nome só interessa o título.
+    return { path: caminho, originalname: `${path.parse(String(item.nome || id)).name}${path.extname(id)}` };
+  });
+}
+
 router.post(
   '/cds/adicionar',
   upload.fields([{ name: 'capa', maxCount: 1 }, { name: 'arquivos', maxCount: 60 }]),
   async (req, res) => {
-    const audios = req.files?.arquivos ?? [];
+    const audios = [...(req.files?.arquivos ?? []), ...arquivosJaEnviados(req.body.enviados)];
     const capa = req.files?.capa?.[0] ?? null;
     const temporarios = [...audios, ...(capa ? [capa] : [])].map((f) => f.path);
 
@@ -179,6 +213,17 @@ router.post(
 
 router.get('/importacao', (req, res) => {
   res.json(importacao.listar(req.query.origem === 'externo' ? 'externo' : 'importar'));
+});
+
+// Enviar de casa uma pasta de CDs: cada arquivo cai em _importar, no mesmo lugar em que estava na pasta do dono.
+router.post('/importacao/arquivo', enviarParaImportar, (req, res) => {
+  try {
+    if (!req.file) throw new ErroApi(400, 'Nenhum arquivo enviado');
+    importacao.receber(req.body.caminho, req.file.path);
+    res.status(201).json({ sucesso: true });
+  } finally {
+    if (req.file) apagarArquivo(req.file.path);
+  }
 });
 
 router.post('/importacao', async (req, res) => {
@@ -386,7 +431,7 @@ router.get('/cortesia', (req, res) => {
 });
 
 router.post('/cortesia', (req, res) => {
-  const sessao = cortesia.conceder(Number(req.body?.quantidade), req.body?.session_id);
+  const sessao = cortesia.conceder(Number(req.body?.quantidade), req.body?.na_maquina ? sessaoDoQuiosque().id : req.body?.session_id);
   emitirSessao(sessao.id, 'sessao', sessao);
   res.status(201).json({ session_id: sessao.id, saldo: sessao.saldo, saldo_cortesia: sessao.saldo_cortesia });
 });
@@ -663,6 +708,61 @@ router.get('/backups/:arquivo', (req, res) => {
   const caminho = backup.caminhoDoBackup(req.params.arquivo);
   if (!caminho) throw new ErroApi(404, 'Backup não encontrado');
   res.download(caminho);
+});
+
+// ---------- Computador da jukebox (também de casa) ----------
+
+const emUso = () => ({ nome_local: config.nomeLocal, divisao: config.divisaoUsuario, valor_min: config.valorMin, valor_max: config.valorMax, cortesia_max: config.creditosDonoMax });
+
+router.get('/computador', (req, res) => {
+  res.json({
+    aplicativo: computador.disponivel(),
+    ajustes: ajustes.ler(emUso()),
+    acesso: { ...painelRemoto.situacao(), de_fora: Boolean(req.painelRemoto) },
+  });
+});
+
+router.put('/computador/ajustes', async (req, res) => {
+  const entrada = req.body ?? {};
+  const valores = ajustes.preparar(entrada);
+  const delicado = ajustes.temDelicado(entrada);
+  if (delicado && req.painelRemoto) painelRemoto.exigirCodigo(entrada.codigo);
+  const conta = entrada.mercadopago_token ? await ajustes.conferirMercadoPago(entrada.mercadopago_token.trim()) : null;
+  ajustes.gravar(valores, emUso());
+  // Vai para a conversa que já estava em uso, mesmo que a mudança seja a própria conversa.
+  if (delicado) telegram.enviar(`🔐 Configuração da jukebox mudada no painel${conta ? `: o dinheiro vai para a conta ${conta}` : ''}. Se não foi você, troque a senha.`).catch(() => {});
+  res.json({ sucesso: true, conta });
+});
+
+router.post('/computador/reiniciar', async (req, res) => {
+  await computador.reiniciar();
+  res.json({ sucesso: true });
+});
+
+router.post('/computador/tv', async (req, res) => {
+  await computador.abrirTv();
+  res.json({ sucesso: true });
+});
+
+router.get('/computador/tv', async (req, res) => {
+  res.type('jpeg').send(await computador.fotoDaTv());
+});
+
+// Ligar o autenticador só na frente do computador: de fora, quem roubasse a senha poria o celular dele.
+const soNoComputador = (req, res, next) => {
+  if (req.painelRemoto) throw new ErroApi(403, 'Por segurança, isto só funciona no computador da jukebox.');
+  next();
+};
+router.post('/acesso-de-casa/parear', soNoComputador, async (req, res) => {
+  res.status(201).json(await painelRemoto.parear());
+});
+router.post('/acesso-de-casa/confirmar', soNoComputador, (req, res) => {
+  painelRemoto.confirmar(req.body?.codigo);
+  res.json(painelRemoto.situacao());
+});
+router.delete('/acesso-de-casa', (req, res) => {
+  painelRemoto.desligar();
+  res.json(painelRemoto.situacao());
 });
 
 // ---------- Relatório / fechamento ----------

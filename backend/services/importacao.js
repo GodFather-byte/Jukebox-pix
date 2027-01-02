@@ -3,7 +3,7 @@ import path from 'node:path';
 import { config } from '../config.js';
 import { db, slug } from '../database.js';
 import { ErroApi } from '../erros.js';
-import { criarCd, EXT_AUDIO, EXT_IMAGEM, validarPreco } from './biblioteca.js';
+import { criarCd, EXT_AUDIO, EXT_IMAGEM, moverArquivo, validarPreco } from './biblioteca.js';
 
 fs.mkdirSync(config.importDir, { recursive: true });
 
@@ -123,6 +123,27 @@ export function escanear(origem = 'importar') {
   andar(raiz, []);
   cds.sort((a, b) => natural(a.chave, b.chave));
   return { cds, ignorados };
+}
+
+// Nome de pasta ou arquivo vindo de outro computador: sem nada que o Windows recuse nem que saia da pasta.
+function nomeLimpo(texto) {
+  const limpo = texto.replace(/[<>:"|?*\\\u0000-\u001f]/g, '_').trim().replace(/[. ]+$/, '');
+  const ext = extensao(limpo).slice(0, 8);
+  const curto = limpo.length > 120 ? limpo.slice(0, 120 - ext.length).trim() + ext : limpo; // nome comprido não perde o .mp3
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(curto) ? `_${curto}` : curto;
+}
+
+// Guarda em _importar um arquivo enviado pelo painel, no caminho "Artista/CD/01 - Faixa.mp3".
+export function receber(caminho, temporario) {
+  const partes = String(caminho ?? '').split('/').map(nomeLimpo).filter(Boolean);
+  const nome = partes.at(-1) ?? '';
+  if (partes.length < 2 || partes.length > 4) throw new ErroApi(400, 'As músicas precisam estar dentro de uma pasta de CD.');
+  const ext = extensao(nome);
+  if (!EXT_AUDIO.has(ext) && !EXT_IMAGEM.has(ext) && nome.toLowerCase() !== 'genero.txt') throw new ErroApi(400, `Tipo de arquivo não permitido: ${nome}`);
+  if (extensao(temporario) !== ext) throw new ErroApi(400, 'O arquivo não confere com o nome.');
+  const destino = path.join(config.importDir, ...partes);
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  moverArquivo(temporario, destino);
 }
 
 function pastaDaOrigem(origem) {

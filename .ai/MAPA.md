@@ -3,7 +3,9 @@
 ## Pastas
 - `backend/`: servidor Node (Express 5 + SQLite via better-sqlite3). Entrada: `backend/server.js`.
   - `config.js`: tudo que vem do `.env`. `database.js`: esquema e `garantirColuna`.
-  - `cliente.js`: **servidor do celular** (porta PORT+1, a única que vai para a internet) e rotas `/api/cliente/*`.
+  - `cliente.js`: **servidor do celular** (porta PORT+1, vai para a internet) e rotas `/api/cliente/*`.
+  - `painel.js`: **painel do dono pela internet** (porta PORT+2). Entrada em `services/painelRemoto.js`; configurações em
+    `services/ajustes.js`; pedidos ao Electron em `services/computador.js`.
   - `player.js` + `audio.js`: toca com mpv/VLC (ou simulado, `PLAYER=sim`).
   - `routes/`: API em `/api/*`. `quiosque.js` (sessão única da máquina), `cds.js` (`GET /api/cds` = acervo na
     ordem da máquina), `fila.js`, `pagamento.js`, `youtube.js` (busca/compra da internet), `admin.js` (painel).
@@ -28,7 +30,7 @@
   `smoke.mjs` (teste do pacote no CI).
 - `scripts/baixar-ferramentas.mjs`: baixa mpv/ffmpeg/yt-dlp para o instalador (roda no CI).
 - `tests/`: `node --test`. `quiosque.test.js` (máquina, pagamentos, noteiro), `celular.test.js` (celular, TV,
-  propagandas, túnel), `desktop.test.js`, `backend.test.js`.
+  propagandas, túnel), `painel-remoto.test.js` (painel de casa), `desktop.test.js`, `backend.test.js`.
 - `docs/`: `TV-E-CELULAR.md` (TV, domínio, propaganda), `NOTEIRO.md` (placa e Arduino), `HOSPEDAGEM.md`, `NOVAS-FUNCIONALIDADES.md` (guia antigo do painel).
 - `.github/workflows/desktop.yml`: CI que testa e gera os instaladores (Windows .exe, Linux AppImage/.deb).
 

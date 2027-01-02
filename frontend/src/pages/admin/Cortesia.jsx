@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../api.js';
 
 const dataBr = (dia) => dia.split('-').reverse().join('/');
-
-// A cortesia cai no saldo do jukebox, o mesmo que aparece na tela dele.
-const sessaoDoJukebox = () => api('/quiosque').then((q) => q.sessao.id);
 
 export default function Cortesia({ chamar }) {
   const [estado, setEstado] = useState(null);
@@ -20,10 +16,10 @@ export default function Cortesia({ chamar }) {
     setMensagem(null);
     setEnviando(true);
     try {
-      // Os créditos vão pra sessão deste navegador, a mesma que o app do cliente usa neste endereço.
+      // A cortesia cai no saldo do jukebox, o mesmo que aparece na tela dele.
       const r = await chamar('/admin/cortesia', {
         metodo: 'POST',
-        corpo: { quantidade: Number(quantidade), session_id: await sessaoDoJukebox() },
+        corpo: { quantidade: Number(quantidade), na_maquina: true },
       });
       setMensagem({ tipo: 'ok', texto: `✔ ${quantidade} créditos de cortesia adicionados no jukebox.` });
       carregar();

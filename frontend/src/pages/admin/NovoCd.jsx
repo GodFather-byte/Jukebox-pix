@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { enviarVarios } from '../../envio.js';
 
 export default function NovoCd({ chamar, aoCriar }) {
   const [cadastros, setCadastros] = useState({ categorias: [], artistas: [] });
@@ -7,6 +8,7 @@ export default function NovoCd({ chamar, aoCriar }) {
   const [arquivos, setArquivos] = useState([]);
   const [titulos, setTitulos] = useState({});
   const [enviando, setEnviando] = useState(false);
+  const [enviados, setEnviados] = useState(0);
   const [mensagem, setMensagem] = useState(null);
 
   useEffect(() => {
@@ -23,7 +25,14 @@ export default function NovoCd({ chamar, aoCriar }) {
     e.preventDefault();
     setMensagem(null);
     setEnviando(true);
+    setEnviados(0);
     try {
+      // Uma música por vez: de casa, o CD inteiro num envio só passaria do limite da internet.
+      const ids = await enviarVarios(arquivos, async (arquivo) => {
+        const um = new FormData();
+        um.append('arquivo', arquivo);
+        return (await chamar('/admin/envios', { metodo: 'POST', corpo: um })).id;
+      }, setEnviados);
       const corpo = new FormData();
       corpo.append('titulo', form.titulo);
       corpo.append('ano', form.ano);
@@ -34,7 +43,7 @@ export default function NovoCd({ chamar, aoCriar }) {
       else corpo.append('artista_id', form.artista_id);
       corpo.append('titulos', JSON.stringify(arquivos.map((_, i) => titulos[i] ?? '')));
       if (capa) corpo.append('capa', capa);
-      arquivos.forEach((arquivo) => corpo.append('arquivos', arquivo));
+      corpo.append('enviados', JSON.stringify(ids.map((id, i) => ({ id, nome: arquivos[i].name }))));
 
       const resposta = await chamar('/admin/cds/adicionar', { metodo: 'POST', corpo });
       setMensagem({ tipo: 'ok', texto: `CD criado com ${resposta.total_musicas} músicas. Ele aparece em LANÇAMENTOS e vai para a categoria sozinho.` });
@@ -116,7 +125,7 @@ export default function NovoCd({ chamar, aoCriar }) {
       {mensagem && <p className={`aviso ${mensagem.tipo === 'erro' ? 'aviso-erro' : 'aviso-ok'}`}>{mensagem.texto}</p>}
 
       <button className="btn btn-grande" disabled={enviando || !arquivos.length}>
-        {enviando ? 'ENVIANDO… (pode demorar)' : `ADICIONAR CD${arquivos.length ? ` COM ${arquivos.length} MÚSICA${arquivos.length > 1 ? 'S' : ''}` : ''}`}
+        {enviando ? `ENVIANDO… ${enviados} de ${arquivos.length}` : `ADICIONAR CD${arquivos.length ? ` COM ${arquivos.length} MÚSICA${arquivos.length > 1 ? 'S' : ''}` : ''}`}
       </button>
     </form>
   );

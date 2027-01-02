@@ -48,3 +48,11 @@ body:has(.painel), body:has(.painel-login) { background: #0b0b0e; }
   .painel-tocador { height: 76px; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 0 12px; } .tocador-proxima, .tocador-meio .progresso-linha { display: none; }
 }
 @media print { .painel { display: block; } .painel-menu, .painel-topo, .painel-tocador, .painel-veu { display: none !important; } .painel .admin { padding: 0; } }
+
+/* Computador: TV à distância, reinício, acesso de casa e configurações */
+.computador { display: grid; gap: 14px; max-width: 760px; } .computador .card { display: grid; gap: 12px; justify-items: start; padding: 20px; } .computador .card > * { margin: 0; } .computador .admin-form { max-width: none; justify-items: stretch; }
+.computador-tv img { width: 100%; border-radius: 12px; } .computador-botoes { display: flex; flex-wrap: wrap; gap: 8px; } .computador code { overflow-wrap: anywhere; }
+.computador-dupla { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: start; }
+.computador-par { display: flex; flex-wrap: wrap; gap: 18px; } .computador-par img { width: 200px; height: 200px; border-radius: 12px; } .computador-par > div { flex: 1 1 240px; display: grid; gap: 12px; align-content: start; } .computador-par p { margin: 0; } .computador-par label { display: grid; gap: 6px; }
+.envio-pasta { display: grid; gap: 10px; justify-items: start; padding: 20px; margin-bottom: 16px; } .envio-pasta .nota { margin: 0; } .envio-pasta .btn { cursor: pointer; }
+.painel-login label { display: grid; gap: 6px; text-align: left; font-size: 0.85rem; font-weight: 600; color: var(--texto-2); }

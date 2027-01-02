@@ -249,4 +249,21 @@ test('TV e celular: instalação nova já vem pronta; a antiga não muda sozinha
   assert.equal(JSON.stringify(lido).includes(token), false, 'o token não vai para a tela');
   salvarConfiguracao(dir, { ...base, celular: 'fixo', celularUrl: 'musica.exemplo.com.br' });
   assert.equal(readSettings(dir, {}).env.CLOUDFLARED_TOKEN, token, 'em branco mantém o que já estava');
+
+  // Painel de casa: só com endereço próprio, e nunca no endereço dos clientes.
+  const fixo = { ...base, celular: 'fixo', celularUrl: 'musica.exemplo.com.br' };
+  assert.equal(readSettings(dir, {}).env.PAINEL_URL, '', 'de fábrica, desligado');
+  assert.throws(() => salvarConfiguracao(dir, { ...fixo, painelUrl: 'musica.exemplo.com.br' }), /diferente/);
+  salvarConfiguracao(dir, { ...fixo, painelUrl: 'Painel.exemplo.com.br/' });
+  assert.equal(readSettings(dir, {}).env.PAINEL_URL, 'https://painel.exemplo.com.br');
+  assert.equal(lerConfiguracao(dir).painelUrl, 'https://painel.exemplo.com.br');
+  salvarConfiguracao(dir, { ...fixo, celular: 'rapido', painelUrl: 'painel.exemplo.com.br' });
+  assert.equal(readSettings(dir, {}).env.PAINEL_URL, '');
+});
+
+test('pedidos do painel ao aplicativo: lista fechada, e reiniciar não para no aviso do modo teste', () => {
+  const desktop = fs.readFileSync(new URL('../desktop/main.cjs', import.meta.url), 'utf8');
+  const acoes = [...desktop.matchAll(/acao === '([a-z-]+)'/g)].map((m) => m[1]);
+  assert.deepEqual(acoes, ['reiniciar', 'abrir-tv', 'foto-tv']);
+  assert.match(desktop, /settings\.test && !smoke && erroConfig === null && !process\.argv\.includes\('--reiniciado'\)/);
 });

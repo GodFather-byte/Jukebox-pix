@@ -76,6 +76,12 @@ export const config = {
     token: (env.CLOUDFLARED_TOKEN || '').trim(),
   },
 
+  // Painel do dono pela internet (backend/painel.js): terceira porta, que só existe com o endereço preenchido.
+  painel: {
+    url: (env.PAINEL_URL || '').trim().replace(/\/+$/, ''), // ex.: https://painel.exemplo.com.br
+    porta: num('PAINEL_PORTA', num('PORT', 3000) + 2),
+  },
+
   pagamento: {
     provedor: env.PAYMENT_PROVIDER || 'mock',
     pixExpiraMin: num('PIX_EXPIRA_MIN', 15),
@@ -155,6 +161,11 @@ export function validarConfig() {
   if (config.celular.modo === 'fixo') {
     if (!/^https:\/\/[^/\s]+$/.test(config.celular.url)) problemas.push('CELULAR_URL: informe o endereço fixo com https:// (ex.: https://musica.seudominio.com.br)');
     if (!config.celular.token) problemas.push('CLOUDFLARED_TOKEN: cole o token do túnel da Cloudflare');
+  }
+  if (config.painel.url) {
+    if (!/^https:\/\/[^/\s]+$/.test(config.painel.url)) problemas.push('PAINEL_URL: informe o endereço com https:// (ex.: https://painel.seudominio.com.br)');
+    if (config.painel.url === config.celular.url) problemas.push('PAINEL_URL precisa ser diferente do endereço dos clientes (CELULAR_URL)');
+    if ((env.ADMIN_SECRET || '').length < 32) problemas.push('ADMIN_SECRET: o painel pela internet precisa de um segredo com pelo menos 32 caracteres');
   }
   if (problemas.length) throw new Error(`Configuração insegura para produção:\n - ${problemas.join('\n - ')}`);
 }

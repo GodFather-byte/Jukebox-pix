@@ -92,7 +92,7 @@ export default function Alertas({ chamar }) {
       <h2>📲 Avisos no Telegram</h2>
       <p className="nota">
         A jukebox manda mensagem no seu celular quando algo dá problema e, se quiser, o fechamento do dia (e uma versão resumida para a boate).
-        O token e as conversas ficam no arquivo <b>.env</b> do notebook: não aparecem aqui nem nos backups.
+        O token e as conversas ficam só no computador da jukebox: não aparecem aqui nem nos backups.
       </p>
 
       <div className={`sistema-item ${telegram.configurado ? 'sistema-ok' : 'sistema-atencao'}`}>
@@ -106,16 +106,16 @@ export default function Alertas({ chamar }) {
             {!telegram.token && (
               <ol className="alertas-passos">
                 <li>No Telegram, procure por <b>@BotFather</b>, mande <code>/newbot</code> e siga os passos. Ele entrega um <b>token</b>.</li>
-                <li>No arquivo <b>.env</b> (pasta do projeto) acrescente a linha <code>TELEGRAM_BOT_TOKEN=seu-token</code> e reinicie o servidor.</li>
+                <li>Na aba <b>Computador</b>, cole em “Telegram: token do robô”, salve e reinicie.</li>
                 <li>Mande um “oi” para o seu bot no Telegram, volte aqui e clique em <b>Descobrir minha conversa</b>.</li>
-                <li>Copie a linha <code>TELEGRAM_CHAT_ID=…</code> que aparecer para o <b>.env</b> e reinicie de novo.</li>
+                <li>Copie o número que aparecer para “Telegram: número da sua conversa”, na aba <b>Computador</b>, salve e reinicie.</li>
               </ol>
             )}
             {telegram.token && !telegram.configurado && (
               <ol className="alertas-passos">
                 <li>Mande um “oi” para o seu bot no Telegram.</li>
-                <li>Clique em <b>Descobrir minha conversa</b> abaixo e copie a linha <code>TELEGRAM_CHAT_ID=…</code> para o <b>.env</b>.</li>
-                <li>Reinicie o servidor.</li>
+                <li>Clique em <b>Descobrir minha conversa</b> abaixo e copie o número para “Telegram: número da sua conversa”, na aba <b>Computador</b>.</li>
+                <li>Salve e reinicie por lá mesmo.</li>
               </ol>
             )}
           </div>
@@ -136,7 +136,7 @@ export default function Alertas({ chamar }) {
                 <li key={c.id} className="admin-linha">
                   <div className="admin-linha-info">
                     <strong>{c.nome} <small>({c.tipo})</small></strong>
-                    <code>TELEGRAM_CHAT_ID={c.id}</code>
+                    <code>{c.id}</code>
                   </div>
                 </li>
               ))}

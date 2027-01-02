@@ -36,7 +36,9 @@ SQLite para o Electron; para voltar ao Node, `npm ci`.
 - O cliente usa a **tela da máquina** (`frontend/src/maquina/`: botões físicos chegam como teclas, e também toque) ou
   o **celular** (`frontend/src/celular/`), que entra pelo QR da **TV** (`frontend/src/pages/Telao.jsx`).
 - `backend/server.js` só atende o próprio computador; não abra rotas dele para a rede. O celular entra por **outra
-  porta**, com outro aplicativo: `backend/cliente.js` é o único exposto. Nada de painel, caixa ou noteiro nele.
+  porta**, com outro aplicativo: `backend/cliente.js`. Nada de painel, caixa ou noteiro nele.
+- O dono mexe de casa por uma **terceira porta**: `backend/painel.js`, só com o painel, senha + código do autenticador.
+  Só `cliente.js` e `painel.js` podem ser publicados no túnel. Ligar o autenticador continua só no computador.
 - Nome visível: **E&A Superações Music**. A pasta de dados e o `appId` continuam com o nome antigo de propósito.
 - Pagamento: Pix e cartão (Mercado Pago, `backend/services/gateways/`) e notas (noteiro,
   `backend/services/noteiro.js`). Nunca credite sem confirmação do provedor ou da placa.

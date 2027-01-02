@@ -109,6 +109,7 @@ function atualizarCelular() {
   $('celular-ajuda').textContent = AJUDA_CELULAR[escolha] ?? '';
   $('celular-fixo').hidden = escolha !== 'fixo';
   $('destino-tunel').textContent = `http://localhost:${Number($('porta').value) + 1}`;
+  $('destino-painel').textContent = `http://localhost:${Number($('porta').value) + 2}`;
   desenharFerramentas();
 }
 
@@ -153,6 +154,7 @@ async function salvar(evento) {
       telaInicial: $('telaInicial').value,
       celular: $('celular').value,
       celularUrl: $('celularUrl').value,
+      painelUrl: $('painelUrl').value,
       tokenTunel: $('tokenTunel').value,
     });
     if (!r.ok) mostrarAviso($('erro'), r.erro, 'erro');
@@ -178,6 +180,7 @@ async function iniciar() {
   if (dados.celular === 'local') opcao($('celular'), 'local', 'Só neste computador (teste)');
   $('celular').value = dados.celular;
   $('celularUrl').value = dados.celularUrl;
+  $('painelUrl').value = dados.painelUrl;
   if (dados.temTokenTunel) $('tokenTunel').placeholder = 'Já preenchido. Deixe em branco para manter.';
   if (dados.temToken) $('token').placeholder = 'Já preenchido. Deixe em branco para manter.';
   if (dados.existe) $('subtitulo').textContent = 'As mudanças valem assim que o jukebox reiniciar.';

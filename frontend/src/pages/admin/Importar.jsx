@@ -1,8 +1,25 @@
 import { useEffect, useState } from 'react';
+import { enviarVarios } from '../../envio.js';
+import { REMOTO } from '../../remoto.js';
 
 // Acervos de jukebox antiga têm milhares de CDs: cada pedido leva só um lote, para nenhum passar do tempo
 // limite do servidor e a tela mostrar o andamento.
 const CDS_POR_LOTE = 15;
+
+const MUSICA = /\.(mp3|m4a|aac|wav|flac|ogg)$/i;
+const ACEITOS = /(\.(mp3|m4a|aac|wav|flac|ogg|jpe?g|png|webp)|(^|\/)genero\.txt)$/i;
+
+// O navegador manda "PastaEscolhida/Artista/CD/01.mp3". A pasta escolhida só conta quando ela mesma é o CD ou o artista.
+export function caminhosDosCds(arquivos) {
+  const itens = arquivos.map((arquivo) => ({ arquivo, partes: (arquivo.webkitRelativePath || arquivo.name).split('/') }));
+  const musicas = itens.filter((i) => MUSICA.test(i.arquivo.name));
+  if (!musicas.length) return [];
+  const fundo = Math.max(...musicas.map((i) => i.partes.length - 2)); // pastas abaixo da escolhida
+  const soCds = musicas.some((i) => i.partes.length === 3 && / [-–] /.test(i.partes[1]));
+  const tirar = fundo >= 2 || (fundo === 1 && soCds) ? 1 : 0;
+  return itens.filter((i) => ACEITOS.test(i.arquivo.name) && i.partes.length - tirar >= 2)
+    .map((i) => ({ arquivo: i.arquivo, caminho: i.partes.slice(tirar).join('/') }));
+}
 
 export default function Importar({ chamar, aoImportar }) {
   const [varredura, setVarredura] = useState(null);
@@ -18,6 +35,31 @@ export default function Importar({ chamar, aoImportar }) {
   const [erro, setErro] = useState('');
   const [origem, setOrigem] = useState('importar');
   const externo = origem === 'externo';
+  const [envio, setEnvio] = useState(null); // { feitos, total }
+
+  // Manda a pasta escolhida (neste PC) para a pasta de importação da jukebox e procura os CDs nela.
+  async function enviarPasta(e) {
+    const lista = caminhosDosCds([...e.target.files]);
+    e.target.value = '';
+    setErro('');
+    if (!lista.length) return setErro('Nenhuma música nessa pasta.');
+    const total = lista.length;
+    setEnvio({ feitos: 0, total });
+    try {
+      await enviarVarios(lista, ({ arquivo, caminho }) => {
+        const corpo = new FormData();
+        corpo.append('caminho', caminho);
+        corpo.append('arquivo', arquivo);
+        return chamar('/admin/importacao/arquivo', { metodo: 'POST', corpo });
+      }, (feitos) => setEnvio({ feitos, total }));
+      await procurar('importar');
+    } catch (x) {
+      setErro(`${x.message} O que já chegou ficou guardado: escolha a pasta de novo para continuar.`);
+    } finally {
+      setEnvio(null);
+    }
+    return undefined;
+  }
 
   useEffect(() => {
     chamar('/admin/cadastros').then((c) => {
@@ -93,8 +135,17 @@ export default function Importar({ chamar, aoImportar }) {
   return (
     <div className="importar">
       <h2>Importar vários CDs de uma vez</h2>
+      <div className="card envio-pasta">
+        <strong>{REMOTO ? 'Enviar uma pasta deste computador para a jukebox' : 'Enviar uma pasta'}</strong>
+        <p className="nota">Escolha a pasta onde estão os CDs. Ela vai pela internet; seus arquivos continuam aí. Depois é só conferir a lista e importar.</p>
+        <label className="btn">
+          {envio ? `ENVIANDO… ${envio.feitos} de ${envio.total}` : '📁 ESCOLHER PASTA'}
+          <input type="file" webkitdirectory="" multiple hidden disabled={Boolean(envio) || importando} onChange={enviarPasta} />
+        </label>
+        {envio && <progress className="importar-progresso" value={envio.feitos} max={envio.total} />}
+      </div>
       <p className="nota">
-        Copie suas pastas de CDs para a pasta abaixo (pelo Explorador de Arquivos) e clique em <b>Procurar CDs</b>.
+        {REMOTO ? 'Ou, no computador da jukebox: copie' : 'Ou copie'} suas pastas de CDs para a pasta abaixo (pelo Explorador de Arquivos) e clique em <b>Procurar CDs</b>.
         Os arquivos são <b>movidos</b> para a biblioteca, então a pasta fica vazia depois.
       </p>
       <p className="nota">
