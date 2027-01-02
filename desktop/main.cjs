@@ -26,6 +26,7 @@ let exitCode = 0;
 let startupError;
 let logFile;
 let ferramentas = {};
+let janelaTv = null; // a TV aberta por último (foto e "abrir a TV" do painel)
 let configurando = false; // a tela de configuração fecha antes da janela principal abrir: não é para sair
 
 // No instalador as ferramentas ficam em resources/ferramentas; rodando do código, em ferramentas/<win|linux>.
@@ -102,7 +103,42 @@ function janelaDaTv(origin, settings) {
   const externo = screen.getAllDisplays().find((d) => d.id !== principal.id);
   if (externo) win.setBounds(externo.bounds);
   win.setFullScreen(true);
+  janelaTv = win;
+  win.on('closed', () => { if (janelaTv === win) janelaTv = null; });
   return win;
+}
+
+// Pedidos do painel do dono, que pode estar em casa. Só estas três ações; nada daqui lê arquivo nem roda comando.
+async function atenderPainel(acao, origin, settings) {
+  if (acao === 'reiniciar') {
+    log('REINICIO_PELO_PAINEL');
+    // Com atraso, para a resposta chegar a quem pediu. Sem ninguém na frente, o aviso do modo teste não pode travar.
+    setTimeout(() => {
+      app.relaunch({ args: [...process.argv.slice(1).filter((arg) => arg !== '--reiniciado'), '--reiniciado'] });
+      app.quit();
+    }, 1000);
+    return {};
+  }
+  if (acao === 'abrir-tv') {
+    if (!janelaTv) {
+      const nova = janelaDaTv(origin, settings);
+      mainWindow ??= nova;
+    } else {
+      janelaTv.loadURL(`${origin}/telao`).catch(() => {});
+      if (janelaTv.isMinimized()) janelaTv.restore();
+      janelaTv.show();
+      janelaTv.setFullScreen(true);
+    }
+    return {};
+  }
+  if (acao === 'foto-tv') {
+    const janela = janelaTv ?? mainWindow;
+    if (!janela || janela.isDestroyed()) throw new Error('A TV está fechada no computador. Use "Abrir a TV".');
+    const foto = await janela.webContents.capturePage();
+    if (foto.isEmpty()) throw new Error('A TV está minimizada no computador. Use "Abrir a TV".');
+    return { imagem: foto.resize({ width: 1280 }).toJPEG(75) };
+  }
+  throw new Error('Ação desconhecida.');
 }
 
 function installMenu(origin, info, settings) {
@@ -170,7 +206,7 @@ async function run() {
     return app.quit();
   }
   // Quem acabou de escolher "Só experimentar" na tela não precisa confirmar de novo.
-  if (settings.test && !smoke && erroConfig === null) {
+  if (settings.test && !smoke && erroConfig === null && !process.argv.includes('--reiniciado')) {
     const { response } = await dialog.showMessageBox({
       type: 'warning', message: 'MODO DE TESTE LOCAL',
       detail: 'Os créditos são grátis. O player pode ser simulado (sem áudio). Para atender clientes, use E&A Superações Music → Configurações.',
@@ -215,6 +251,15 @@ async function run() {
   backend.on('message', async (info) => {
     if (quitting) return;
     if (info?.type === 'startup-error') return fail(info.code);
+    if (info?.type === 'computador') {
+      let resposta;
+      try {
+        resposta = await atenderPainel(info.acao, `http://127.0.0.1:${settings.port}`, settings);
+      } catch (error) {
+        resposta = { erro: error.message };
+      }
+      return backend.postMessage({ type: 'computador', id: info.id, ...resposta });
+    }
     if (info?.type !== 'ready' || info.port !== settings.port || mainWindow) return;
     clearTimeout(timeout);
     const origin = `http://127.0.0.1:${info.port}`;

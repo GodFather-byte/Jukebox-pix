@@ -117,7 +117,7 @@ export default function Sistema({ chamar, baixarArquivo }) {
 
         <Item estado={!d.backup_copia ? 'atencao' : !d.backup_copia.acessivel || !d.backup_copia.em_dia ? 'erro' : 'ok'} titulo="Cópia extra do backup">
           {!d.backup_copia
-            ? 'Não configurada. Os backups ficam só neste computador: defina BACKUP_COPIA_DIR no .env apontando para uma pasta da nuvem (OneDrive/Google Drive) ou um pendrive.'
+            ? 'Não configurada. Os backups ficam só neste computador: escolha em Computador → “Pasta para a cópia do backup” uma pasta da nuvem (OneDrive/Google Drive) ou um pendrive.'
             : d.backup_copia.em_dia && d.backup_copia.acessivel
               ? <>Em dia: <code>{d.backup_copia.pasta}</code></>
               : <>A pasta <code>{d.backup_copia.pasta}</code> {d.backup_copia.acessivel ? 'não recebeu o último backup' : 'não está acessível (pendrive solto? nuvem offline?)'}.</>}

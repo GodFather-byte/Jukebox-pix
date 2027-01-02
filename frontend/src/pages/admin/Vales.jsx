@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../api.js';
 
 const dataBr = (iso) => new Date(iso).toLocaleDateString('pt-BR');
 const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -16,7 +15,7 @@ export default function Vales({ chamar }) {
 
   const carregar = useCallback(() => chamar('/admin/vales').then((d) => setLotes(d.lotes)).catch((e) => setMensagem({ tipo: 'erro', texto: e.message })), [chamar]);
   useEffect(() => { carregar(); }, [carregar]);
-  useEffect(() => { api('/info').then((i) => setNomeLocal(i.nome)).catch(() => {}); }, []);
+  useEffect(() => { chamar('/info').then((i) => setNomeLocal(i.nome)).catch(() => {}); }, [chamar]);
 
   async function criar(e) {
     e.preventDefault();

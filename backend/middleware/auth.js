@@ -7,7 +7,7 @@ const VALIDADE_MS = 12 * 60 * 60 * 1000;
 const assinar = (texto) =>
   crypto.createHmac('sha256', config.admin.segredo).update(texto).digest('hex');
 
-const iguais = (a, b) => {
+export const iguais = (a, b) => {
   const ha = crypto.createHash('sha256').update(String(a)).digest();
   const hb = crypto.createHash('sha256').update(String(b)).digest();
   return crypto.timingSafeEqual(ha, hb);
@@ -27,6 +27,7 @@ function tokenValido(token) {
 }
 
 export function exigirAdmin(req, res, next) {
+  if (req.painelRemoto) return next(); // já conferido em backend/painel.js, com senha e código
   const token = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!tokenValido(token)) throw new ErroApi(401, 'Acesso restrito ao administrador');
   next();

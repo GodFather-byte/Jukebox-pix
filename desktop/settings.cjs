@@ -76,10 +76,10 @@ function tokenDoTunel(texto) {
 }
 
 // "musica.seudominio.com.br" ou "https://musica.seudominio.com.br/" viram "https://musica.seudominio.com.br".
-function enderecoDoCelular(texto) {
+function enderecoPublico(texto, nome, exemplo) {
   const limpo = String(texto ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '');
   if (!limpo) return '';
-  if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(limpo)) throw new Error('Endereço do celular inválido: use algo como musica.seudominio.com.br');
+  if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(limpo)) throw new Error(`Endereço do ${nome} inválido: use algo como ${exemplo}.seudominio.com.br`);
   return `https://${limpo}`;
 }
 
@@ -88,7 +88,7 @@ function lerConfiguracao(directory) {
   const file = path.join(directory, '.env');
   if (!fs.existsSync(file)) {
     return { existe: false, modo: 'producao', nomeLocal: '', senha: senhaAleatoria(), porta: 3000, temToken: false, terminal: '', noteiroPorta: '', tecladoPerfil: 'padrao', acervoExterno: '', iniciarComSistema: true,
-      telaInicial: 'tv', celular: 'rapido', celularUrl: '', temTokenTunel: false };
+      telaInicial: 'tv', celular: 'rapido', celularUrl: '', painelUrl: '', temTokenTunel: false };
   }
   const values = dotenv.parse(fs.readFileSync(file));
   return {
@@ -106,6 +106,7 @@ function lerConfiguracao(directory) {
     telaInicial: values.TELA_INICIAL === 'tv' ? 'tv' : 'maquina',
     celular: CELULAR.includes(values.CELULAR_ACESSO) ? values.CELULAR_ACESSO : 'desligado',
     celularUrl: values.CELULAR_URL || '',
+    painelUrl: values.PAINEL_URL || '',
     temTokenTunel: Boolean(values.CLOUDFLARED_TOKEN?.trim()),
   };
 }
@@ -133,7 +134,9 @@ function salvarConfiguracao(directory, campos) {
   }
 
   const celular = CELULAR.includes(campos.celular) ? campos.celular : 'desligado';
-  const celularUrl = enderecoDoCelular(campos.celularUrl);
+  const celularUrl = enderecoPublico(campos.celularUrl, 'celular', 'musica');
+  // O painel de casa entra pelo mesmo túnel: sem endereço próprio não há por onde.
+  const painelUrl = celular === 'fixo' ? enderecoPublico(campos.painelUrl, 'painel', 'painel') : '';
   const tokenTunel = tokenDoTunel(campos.tokenTunel);
 
   const file = path.join(directory, '.env');
@@ -157,6 +160,7 @@ function salvarConfiguracao(directory, campos) {
     TELA_INICIAL: campos.telaInicial === 'tv' ? 'tv' : 'maquina',
     CELULAR_ACESSO: celular,
     CELULAR_URL: celularUrl,
+    PAINEL_URL: painelUrl,
   };
   if (tokenTunel) valores.CLOUDFLARED_TOKEN = tokenTunel;
   if (token) valores.MERCADOPAGO_ACCESS_TOKEN = token;
@@ -196,6 +200,10 @@ function readSettings(directory, inherited = process.env, ferramentas = {}) {
   }
   if (values.CELULAR_ACESSO === 'fixo' && (!/^https:\/\/[^/\s]+$/.test(values.CELULAR_URL || '') || !values.CLOUDFLARED_TOKEN?.trim())) {
     throw new Error('Celular com endereço próprio: preencha o endereço e o token do túnel da Cloudflare.');
+  }
+  if (values.PAINEL_URL) {
+    if (!/^https:\/\/[^/\s]+$/.test(values.PAINEL_URL)) throw new Error('Endereço do painel inválido: use algo como painel.seudominio.com.br');
+    if (values.PAINEL_URL === values.CELULAR_URL) throw new Error('O endereço do seu painel precisa ser diferente do endereço dos clientes.');
   }
   // A configuração local é a autoridade: variáveis herdadas não podem mudar caminhos ou credenciais.
   const env = Object.fromEntries(Object.entries(inherited).filter(([key]) =>

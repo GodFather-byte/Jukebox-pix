@@ -76,6 +76,12 @@ export const config = {
     token: (env.CLOUDFLARED_TOKEN || '').trim(),
   },
 
+  // Painel do dono pela internet (backend/painel.js): terceira porta, que só existe com o endereço preenchido.
+  painel: {
+    url: (env.PAINEL_URL || '').trim().replace(/\/+$/, ''), // ex.: https://painel.exemplo.com.br
+    porta: num('PAINEL_PORTA', num('PORT', 3000) + 2),
+  },
+
   pagamento: {
     provedor: env.PAYMENT_PROVIDER || 'mock',
     pixExpiraMin: num('PIX_EXPIRA_MIN', 15),
@@ -137,6 +143,16 @@ export const config = {
     chatBoate: env.TELEGRAM_CHAT_ID_BOATE || '',
     api: (env.TELEGRAM_API_URL || 'https://api.telegram.org').replace(/\/+$/, ''), // só muda em testes
   },
+
+  // Conta que manda o fechamento do caixa por e-mail: senha de app do Gmail ou chave da Brevo (services/email.js).
+  email: {
+    conta: (env.EMAIL_CONTA || '').trim(),
+    senha: (env.EMAIL_SENHA || '').replace(/\s+/g, ''), // o Gmail mostra a senha de app com espaços
+    brevoApi: env.EMAIL_BREVO_URL || 'https://api.brevo.com/v3/smtp/email', // só muda em testes
+    servidor: env.EMAIL_PORTA_TESTE
+      ? { host: '127.0.0.1', port: Number(env.EMAIL_PORTA_TESTE), secure: false, ignoreTLS: true }
+      : { host: 'smtp.gmail.com', port: 465, secure: true },
+  },
 };
 
 // Botões de valor da tela de créditos: os de sempre que cabem na faixa, com o mínimo e o máximo sempre presentes.
@@ -155,6 +171,11 @@ export function validarConfig() {
   if (config.celular.modo === 'fixo') {
     if (!/^https:\/\/[^/\s]+$/.test(config.celular.url)) problemas.push('CELULAR_URL: informe o endereço fixo com https:// (ex.: https://musica.seudominio.com.br)');
     if (!config.celular.token) problemas.push('CLOUDFLARED_TOKEN: cole o token do túnel da Cloudflare');
+  }
+  if (config.painel.url) {
+    if (!/^https:\/\/[^/\s]+$/.test(config.painel.url)) problemas.push('PAINEL_URL: informe o endereço com https:// (ex.: https://painel.seudominio.com.br)');
+    if (config.painel.url === config.celular.url) problemas.push('PAINEL_URL precisa ser diferente do endereço dos clientes (CELULAR_URL)');
+    if ((env.ADMIN_SECRET || '').length < 32) problemas.push('ADMIN_SECRET: o painel pela internet precisa de um segredo com pelo menos 32 caracteres');
   }
   if (problemas.length) throw new Error(`Configuração insegura para produção:\n - ${problemas.join('\n - ')}`);
 }

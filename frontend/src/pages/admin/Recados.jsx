@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatarReais } from '../../api.js';
+import { REMOTO } from '../../remoto.js';
 
 const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const ROTULOS = { exibido: '✅ Foi ao ar', recusado: '🚫 Recusado (reembolsado)', expirado: '⌛ Expirou (reembolsado)' };
@@ -84,6 +85,7 @@ export default function Recados({ chamar }) {
   useEffect(() => {
     carregar();
     const id = setInterval(carregar, 4000);
+    if (REMOTO) return () => clearInterval(id);
     const eventos = new EventSource('/api/eventos');
     eventos.addEventListener('recados', carregar);
     return () => { clearInterval(id); eventos.close(); };
