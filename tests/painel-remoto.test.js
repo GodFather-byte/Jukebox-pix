@@ -132,9 +132,10 @@ test('painel de casa: só tem o painel; máquina, caixa e créditos não existem
     assert.equal((await fora(rota, { token, corpo: {} })).status, 404, `POST ${rota}`);
   }
   assert.equal((await fora('/api/info', { token })).status, 200);
+  const { cabecalhos } = await fora('/healthz'); // existe mesmo sem a tela compilada
+  assert.equal(cabecalhos.get('x-frame-options'), 'DENY');
+  assert.match(cabecalhos.get('content-security-policy'), /frame-ancestors 'none'/);
   const pagina = await fora('/');
-  assert.equal(pagina.cabecalhos.get('x-frame-options'), 'DENY');
-  assert.match(pagina.cabecalhos.get('content-security-policy'), /frame-ancestors 'none'/);
   if (fs.existsSync(path.join(raiz, 'frontend', 'dist', 'index.html'))) assert.match(pagina.texto, /data-remoto="1"/);
 
   // Propaganda de casa: cria, e a TV recebe.
