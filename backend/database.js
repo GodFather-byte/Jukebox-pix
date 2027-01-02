@@ -151,6 +151,22 @@ db.exec(`
     criado_em TEXT NOT NULL
   );
 
+  -- Caixa fechado de 12 em 12 horas. O e-mail sai depois: "pendente" espera a internet.
+  CREATE TABLE IF NOT EXISTS fechamentos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    inicio_em TEXT NOT NULL,
+    fim_em TEXT NOT NULL,
+    recebido REAL NOT NULL,
+    pagamentos INTEGER NOT NULL,
+    tocadas INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pendente', 'enviado', 'falhou', 'sem_movimento')),
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    tentar_em TEXT,
+    enviado_em TEXT,
+    erro TEXT,
+    criado_em TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS log_cds (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     cd_id TEXT,

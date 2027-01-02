@@ -217,3 +217,20 @@ test('sem endereço do painel, a terceira porta não abre', { timeout: 60_000 },
   await assert.rejects(fora('/healthz'));
   assert.equal((await casa('/api/admin/acesso-de-casa/parear', { metodo: 'POST', token: local })).status, 400);
 });
+
+test('painel de casa: trocar o e-mail que recebe o caixa pede código novo', { timeout: 60_000 }, async (t) => {
+  const { fora, celular, ligar } = await subir(t);
+  const chave = await ligar();
+  const { token } = (await fora('/api/admin/login', { corpo: { senha: SENHA, codigo: codigo(chave) } })).dados;
+  const salvar = (corpo) => fora('/api/admin/fechamentos/ajustes', { metodo: 'PUT', token, corpo });
+  assert.equal((await salvar({ ativo: true, emails: 'dono@exemplo.com' })).dados.codigo, 'PRECISA_CODIGO');
+  const salvo = await salvar({ ativo: true, emails: 'dono@exemplo.com', codigo: codigo(chave, 1) });
+  assert.equal(salvo.status, 200);
+  assert.deepEqual(salvo.dados.ajustes.emails, ['dono@exemplo.com']);
+  assert.equal((await salvar({ hora: 6, emails: 'dono@exemplo.com' })).status, 200, 'mudar só o horário não pede');
+  const ajustes = (corpo) => fora('/api/admin/computador/ajustes', { metodo: 'PUT', token, corpo });
+  assert.equal((await ajustes({ email_senha: 'minha-senha-normal' })).status, 400);
+  assert.equal((await ajustes({ email_senha: 'abcd efgh ijkl mnop' })).dados.codigo, 'PRECISA_CODIGO');
+  assert.equal((await fora('/api/admin/fechamentos')).status, 401);
+  assert.equal((await celular('/api/admin/fechamentos')).status, 404);
+});

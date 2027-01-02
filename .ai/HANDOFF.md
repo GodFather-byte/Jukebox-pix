@@ -1,5 +1,5 @@
 # Handoff
-Atualizado por: Claude Code em 2027-01-02 (branch `claude/zen-newton-mnrrep`, versão 1.2.0)
+Atualizado por: Claude Code em 2027-01-02 (branch `claude/zen-newton-mnrrep`, versão 1.3.0, PR 20)
 
 ## Objetivo atual
 **E&A Superações Music** em produção na adega (TV LG 75" por HDMI num PC, cliente pede e paga pelo celular no 4G) e
@@ -18,7 +18,13 @@ o dono resolvendo tudo de casa, pelo PC ou celular. Local: E&A Superações Adeg
   em `/cds/adicionar`; pasta inteira em `/admin/importacao/arquivo`. Tela: `frontend/src/envio.js`.
 - Conferido: testes, 20 abas no navegador (PC e celular) e aplicativo Electron real no Linux (foto, abrir TV, reiniciar).
 
-## Cloudflare (conta do dono; domínio em transição em 02/01/2027)
+## Caixa de 12 em 12 horas por e-mail (pedido do dono: igual ao PDV dele, `backend/relatorio_horario.py` no PDV-CASA-2.0)
+- `services/caixa.js`: tabela `fechamentos`; a marca `fechamento_email_ate` emenda um período no outro. Também corta o
+  parcial do relógio da máquina. Fila de envio com novas tentativas por até 3 dias. Desligado de fábrica.
+- Envio por senha de app do Gmail ou chave da Brevo (`EMAIL_CONTA`, `EMAIL_SENHA`; a chave diz qual é). Não testado
+  com conta real. O fechamento diário do Telegram continua igual, à parte.
+
+## Cloudflare (conta do dono; domínio passou para a Cloudflare em 02/01/2027, PDV no ar)
 - O domínio também serve o PDV dele (`@` e `www`, somente DNS): não mexer nesses registros.
 - Túnel `ea-superacoes-music`: `musica.` → `localhost:3001`, `painel.` → `localhost:3002`, resto 404.
 - O token do túnel vai só no PC da adega: em dois PCs ao mesmo tempo os clientes se dividiriam entre eles.
@@ -29,7 +35,7 @@ o dono resolvendo tudo de casa, pelo PC ou celular. Local: E&A Superações Adeg
 ## Próximos passos
 1. Dono testar no PC de casa ("Só experimentar", endereço provisório). Depois instalar na adega com endereço próprio.
 2. Na adega: preencher o endereço do painel, ligar o autenticador na aba Computador e entrar pelo 4G.
-3. "Atender clientes" e um Pix real de R$ 5.
+3. "Atender clientes" e um Pix real de R$ 5. Preencher a conta de e-mail e pedir a prévia do caixa.
 4. O PR 18 (dezembro) ficou redundante: não juntar. Ideias sem resposta: pedir bebida, happy hour, aniversário.
 
 ## Projeto paralelo: máquinas de um parceiro (JukeLinux, ~30)

@@ -44,6 +44,8 @@ const PADROES = {
   normalizacao: '{"ativa":false,"alvo":null}', // volume parelho; alvo null = automático (mediana do acervo)
   alertas: '{"player":true,"pix":true,"disco":true,"backup":true,"inicio":false,"youtube":true,"credito":true}', // avisos no Telegram
   fechamento: '{"ativo":false,"hora":"06:00","boate":false}', // fechamento diário no Telegram
+  fechamento_email: '{"ativo":false,"hora":8,"emails":[]}', // caixa fechado de 12 em 12 h (services/caixa.js)
+  fechamento_email_ate: '', // até onde o caixa já foi fechado (ISO)
   fechamento_ultimo: '', // dia (AAAA-MM-DD) do último fechamento enviado
   youtube_ativo: '0', // o cliente pode pedir músicas da internet (baixadas pelo yt-dlp)
   youtube_aceite: '', // quando o dono confirmou ter lido o aviso de direitos autorais (ISO); vazio = ainda não

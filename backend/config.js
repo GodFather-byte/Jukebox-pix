@@ -143,6 +143,16 @@ export const config = {
     chatBoate: env.TELEGRAM_CHAT_ID_BOATE || '',
     api: (env.TELEGRAM_API_URL || 'https://api.telegram.org').replace(/\/+$/, ''), // só muda em testes
   },
+
+  // Conta que manda o fechamento do caixa por e-mail: senha de app do Gmail ou chave da Brevo (services/email.js).
+  email: {
+    conta: (env.EMAIL_CONTA || '').trim(),
+    senha: (env.EMAIL_SENHA || '').replace(/\s+/g, ''), // o Gmail mostra a senha de app com espaços
+    brevoApi: env.EMAIL_BREVO_URL || 'https://api.brevo.com/v3/smtp/email', // só muda em testes
+    servidor: env.EMAIL_PORTA_TESTE
+      ? { host: '127.0.0.1', port: Number(env.EMAIL_PORTA_TESTE), secure: false, ignoreTLS: true }
+      : { host: 'smtp.gmail.com', port: 465, secure: true },
+  },
 };
 
 // Botões de valor da tela de créditos: os de sempre que cabem na faixa, com o mínimo e o máximo sempre presentes.

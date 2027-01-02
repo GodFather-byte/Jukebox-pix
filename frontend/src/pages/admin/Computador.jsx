@@ -92,7 +92,7 @@ function AcessoDeCasa({ chamar, acesso, aoMudar }) {
   );
 }
 
-const VAZIOS = { senha: '', mercadopago_token: '', telegram_token: '', codigo: '' };
+const VAZIOS = { senha: '', mercadopago_token: '', telegram_token: '', email_senha: '', codigo: '' };
 
 // Tudo que antes só dava para resolver na frente do computador: ver a TV, reiniciar e mudar as configurações.
 export default function Computador({ chamar, ouvirArquivo }) {
@@ -204,6 +204,9 @@ export default function Computador({ chamar, ouvirArquivo }) {
         <p className="nota">Em branco, continua como está. O que já foi salvo não aparece aqui.</p>
         <label>Nova senha do painel <input {...campo('senha')} type="password" autoComplete="new-password" minLength={12} /><small>Pelo menos 12 caracteres. Trocar desconecta todos os aparelhos.</small></label>
         <label>Mercado Pago: Access Token da conta que recebe {dados.ajustes.tem_mercadopago_token && '(preenchido)'} <input {...campo('mercadopago_token')} type="password" autoComplete="off" placeholder="APP_USR-..." /></label>
+        <label>E-mail que envia o fechamento do caixa <input {...campo('email_conta')} type="email" autoComplete="off" /><small>O seu Gmail, ou o remetente que o PDV usa na Brevo.</small></label>
+        <label>Senha de app do Gmail, ou chave da Brevo {dados.ajustes.tem_email_senha && '(preenchida)'} <input {...campo('email_senha')} type="password" autoComplete="off" />
+          <small>A senha de app tem 16 letras e é criada em myaccount.google.com/apppasswords. Não é a senha normal do seu e-mail.</small></label>
         <label>Telegram: token do robô {dados.ajustes.tem_telegram_token && '(preenchido)'} <input {...campo('telegram_token')} type="password" autoComplete="off" /></label>
         <label>Telegram: número da sua conversa <input {...campo('telegram_chat')} /><small>A aba Alertas descobre esse número.</small></label>
         {deFora && pedirCodigo && <label>Código do autenticador <input {...campo('codigo')} inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={7} /></label>}

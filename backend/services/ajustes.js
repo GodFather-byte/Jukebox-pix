@@ -44,6 +44,7 @@ const CAMPOS = {
   tela_inicial: ['TELA_INICIAL', (v) => (v === 'tv' ? 'tv' : 'maquina')],
   iniciar_com_sistema: ['INICIAR_COM_SISTEMA', (v) => (v === true ? '1' : '0')],
   backup_copia: ['BACKUP_COPIA_DIR', pasta],
+  email_conta: ['EMAIL_CONTA', formato(/^[^@\s,;<>"]{1,64}@[^@\s,;<>"]{1,190}\.[A-Za-z]{2,24}$/, 'E-mail que envia: digite o endereço completo.')],
   telegram_chat: ['TELEGRAM_CHAT_ID', formato(/^-?\d{3,20}$/, 'Conversa do Telegram: só números.')],
 };
 const SEGREDOS = {
@@ -53,10 +54,17 @@ const SEGREDOS = {
     if (senha.length < 12 || senha.length > 200 || /[\r\n]/.test(senha)) throw new ErroApi(400, 'A senha do painel precisa ter pelo menos 12 caracteres.');
     return senha;
   }],
+  email_senha: ['EMAIL_SENHA', (valor) => {
+    const senha = String(valor ?? '').replace(/\s+/g, '');
+    if (!/^[A-Za-z]{16}$/.test(senha) && !/^xkeysib-[\w-]{20,}$/.test(senha)) {
+      throw new ErroApi(400, 'Use a senha de app do Gmail (16 letras; não é a senha normal) ou a chave da Brevo (começa com xkeysib-).');
+    }
+    return senha;
+  }],
   mercadopago_token: ['MERCADOPAGO_ACCESS_TOKEN', formato(/^APP_USR-[\w-]{20,}$/, 'Use o Access Token de produção do Mercado Pago (começa com APP_USR-).')],
 };
 // Estes, de fora, pedem um código novo do autenticador.
-const DELICADOS = ['senha', 'mercadopago_token', 'telegram_token', 'telegram_chat'];
+const DELICADOS = ['senha', 'mercadopago_token', 'telegram_token', 'telegram_chat', 'email_conta', 'email_senha'];
 const enviado = (entrada, campo) => entrada[campo] !== undefined && !(campo in SEGREDOS && entrada[campo] === '');
 
 // `emUso`: o que vale agora para quem nunca mexeu no arquivo.

@@ -82,7 +82,22 @@ estiver desligado ou sem internet, o painel de casa também não abre.
 
 Perdeu o celular? Num aparelho que já entra: **Computador → Perdi o celular**. Depois ligue o código de novo na adega.
 
-## 5. Propaganda
+## 5. Caixa fechado de 12 em 12 horas, no e-mail
+
+O caixa fecha sozinho duas vezes por dia (de fábrica às 8h e às 20h) e o relatório chega por e-mail: o resumo no corpo
+e o PDF completo anexo, como no PDV.
+
+1. Painel → **Computador** → Senhas e contas: preencha o e-mail que envia e a senha dele. Salve e reinicie. Serve um destes:
+   - **Gmail:** uma *senha de app* de 16 letras, criada em myaccount.google.com/apppasswords (a conta precisa da
+     verificação em duas etapas). A senha normal não funciona.
+   - **Brevo:** a chave de API (`xkeysib-...`) e o mesmo remetente que o PDV usa.
+2. Painel → **Relatório** → Caixa fechado de 12 em 12 horas: ligue, escolha os horários, digite quem recebe e salve.
+3. Clique em **Receber uma prévia agora** para conferir. A prévia não fecha o caixa.
+
+Computador desligado na hora: fecha quando ligar, com o mesmo corte. Sem internet: o e-mail fica na fila por até 3 dias.
+Cada fechamento continua na lista do painel, com o PDF para baixar e o botão de reenviar.
+
+## 6. Propaganda
 
 Painel → **Propaganda**. Modelos: combo, preço de doses, evento, aviso e imagem pronta. De fábrica entra uma a cada
 5 minutos, em rodízio, e o QR continua na tela. Cada uma pode ter datas, horário ("só das 18:00 às 20:00") e aviso de
@@ -92,7 +107,7 @@ aparecem no celular.
 Propaganda de cigarro, narguilé, essência e outros produtos de fumo é proibida no Brasil (Lei 9.294/96). O painel
 avisa se o texto falar disso.
 
-## 6. O que vem ligado de fábrica com o celular
+## 7. O que vem ligado de fábrica com o celular
 
 | Ajuste | Valor | Onde muda |
 |---|---|---|
@@ -109,7 +124,7 @@ avisa se o texto falar disso.
 O saldo fica guardado no navegador do celular do cliente. Se ele apagar os dados do navegador ou usar aba anônima,
 perde o acesso ao saldo: nesse caso dê a cortesia ou um vale pelo painel.
 
-## 7. Teste antes de abrir
+## 8. Teste antes de abrir
 
 1. No 4G, escaneie o QR da TV. 2. Escolha uma música e pague um Pix de R$ 5 de verdade. 3. Não volte à página: a música tem de entrar sozinha. Confira o som.
 4. Peça outra com "furar a fila". 5. Mostre uma propaganda. 6. Desligue e ligue o computador: a TV deve voltar sozinha.

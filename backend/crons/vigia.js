@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { urlDoApp } from '../rede.js';
 import { avisar, registrarConexaoDoProvedor, verificarDisco } from '../services/alertas.js';
+import { verificar as verificarCaixa } from '../services/caixa.js';
 import { verificar as verificarFechamento } from '../services/fechamento.js';
 import { provedorOnline } from '../services/internet.js';
 
@@ -12,7 +13,10 @@ export function iniciarVigia() {
   proteger(verificarDisco());
   proteger(verificarFechamento());
 
+  proteger(verificarCaixa());
+
   setInterval(() => proteger(verificarFechamento()), 60_000).unref?.();
+  setInterval(() => proteger(verificarCaixa()), 60_000).unref?.();
   setInterval(() => proteger(verificarDisco()), 10 * 60_000).unref?.();
 
   if (config.pagamento.provedor !== 'mock') {

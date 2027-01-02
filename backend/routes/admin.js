@@ -20,6 +20,7 @@ import { buscar } from '../services/catalogo.js';
 import * as configuracoes from '../services/configuracoes.js';
 import * as cortesia from '../services/cortesia.js';
 import { adicionarDaCasa, listar, remover } from '../services/fila.js';
+import * as caixa from '../services/caixa.js';
 import * as fechamento from '../services/fechamento.js';
 import * as importacao from '../services/importacao.js';
 import * as recados from '../services/recados.js';
@@ -763,6 +764,33 @@ router.post('/acesso-de-casa/confirmar', soNoComputador, (req, res) => {
 router.delete('/acesso-de-casa', (req, res) => {
   painelRemoto.desligar();
   res.json(painelRemoto.situacao());
+});
+
+// ---------- Caixa fechado de 12 em 12 horas, por e-mail ----------
+
+router.get('/fechamentos', (req, res) => {
+  res.json(caixa.situacao());
+});
+
+router.put('/fechamentos/ajustes', (req, res) => {
+  const novo = caixa.prepararAjustes(req.body ?? {});
+  // De fora, trocar quem recebe o movimento da casa pede um código novo.
+  if (req.painelRemoto && String(novo.emails) !== String(caixa.lerAjustes().emails)) painelRemoto.exigirCodigo(req.body?.codigo);
+  caixa.salvarAjustes(novo);
+  res.json(caixa.situacao());
+});
+
+router.post('/fechamentos/previa', async (req, res) => {
+  res.json(await caixa.enviarPrevia());
+});
+
+router.post('/fechamentos/:id/reenviar', async (req, res) => {
+  res.json(await caixa.reenviar(req.params.id));
+});
+
+router.get('/fechamentos/:id/pdf', (req, res) => {
+  const { nome, dados } = caixa.pdf(req.params.id);
+  res.attachment(nome).type('pdf').send(dados);
 });
 
 // ---------- Relatório / fechamento ----------

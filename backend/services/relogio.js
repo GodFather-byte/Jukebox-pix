@@ -46,6 +46,16 @@ export function lerRelogio() {
   };
 }
 
+// Fechamento automático: corta o parcial exatamente na hora marcada, mesmo que o computador só tenha ligado depois.
+export function fecharParcialAte(em) {
+  const desde = configuracoes.lerConfig(CHAVE_ZERADO) || INICIO;
+  if (desde >= em) return; // o operador já fechou na máquina depois dessa hora
+  const parcial = totais(desde, em);
+  configuracoes.gravarConfig(CHAVE_ULTIMO, JSON.stringify({ em, total: totais(INICIO, em).entrou, desde: desde === INICIO ? null : desde, ...parcial }));
+  configuracoes.gravarConfig(CHAVE_ZERADO, em);
+  registrarLogCd(null, 'Relógio', 'fechamento', `Fechamento automático: entrou R$ ${parcial.entrou}`);
+}
+
 // Fecha o caixa: guarda o parcial como "último fechamento" e começa um parcial novo a partir de agora.
 export function fecharRelogio() {
   const relogio = lerRelogio();

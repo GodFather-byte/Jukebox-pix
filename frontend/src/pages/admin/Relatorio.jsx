@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import GraficoColunas from './GraficoColunas.jsx';
+import Fechamentos from './Fechamentos.jsx';
 import { formatarReais } from '../../api.js';
 
 const dia = (data) => data.toLocaleDateString('sv-SE');
@@ -48,7 +49,8 @@ export default function Relatorio({ chamar, baixarArquivo }) {
 
   return (
     <div className="relatorio">
-      <h2 className="so-tela">📈 Relatório e fechamento</h2>
+      <Fechamentos chamar={chamar} baixarArquivo={baixarArquivo} />
+      <h2 className="so-tela">📈 Relatório por datas</h2>
 
       <div className="relatorio-filtros so-tela">
         <div className="chips">

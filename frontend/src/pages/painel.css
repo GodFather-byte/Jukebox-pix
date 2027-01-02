@@ -56,3 +56,6 @@ body:has(.painel), body:has(.painel-login) { background: #0b0b0e; }
 .computador-par { display: flex; flex-wrap: wrap; gap: 18px; } .computador-par img { width: 200px; height: 200px; border-radius: 12px; } .computador-par > div { flex: 1 1 240px; display: grid; gap: 12px; align-content: start; } .computador-par p { margin: 0; } .computador-par label { display: grid; gap: 6px; }
 .envio-pasta { display: grid; gap: 10px; justify-items: start; padding: 20px; margin-bottom: 16px; } .envio-pasta .nota { margin: 0; } .envio-pasta .btn { cursor: pointer; }
 .painel-login label { display: grid; gap: 6px; text-align: left; font-size: 0.85rem; font-weight: 600; color: var(--texto-2); }
+
+.fechamentos { margin-bottom: 32px; }
+.fechamentos .admin-lista { margin-top: 16px; }
